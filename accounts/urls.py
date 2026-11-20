@@ -9,6 +9,7 @@ urlpatterns = [
     path("setup/password/", views.password_setup, name="password"),
     path("setup/privacy/", views.consent, name="consent"),
     path("portal/", views.portal, name="portal"),
+    path("portal/profile/", views.profile, name="profile"),
     path("portal/text-size/", views.text_size, name="text_size"),
     path("help/password/", views.password_help, name="help"),
     path("language/", views.language, name="language"),

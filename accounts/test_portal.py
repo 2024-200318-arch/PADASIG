@@ -168,7 +168,7 @@ class PortalTests(TestCase):
     def test_returning_senior_skips_setup_and_text_preference_applies(self):
         self.complete_setup()
         self.client.post("/logout/")
-        Senior.objects.filter(pk=self.senior.pk).update(text_size="xlarge")
+        Senior.objects.filter(pk=self.senior.pk).update(text_size=130)
         response = self.client.post("/login/", {"senior_id": "00001", "password": "DifferentSecure456!"})
         self.assertRedirects(response, "/login/loading/", fetch_redirect_response=False)
         loading = self.client.get("/login/loading/")
@@ -176,7 +176,7 @@ class PortalTests(TestCase):
         self.assertContains(loading, 'class="loading-full-logo"')
         self.assertContains(loading, 'role="status"')
         self.assertNotContains(loading, "Sandali lang po...")
-        self.assertContains(self.client.get("/portal/"), 'class="text-xlarge portal-page"')
+        self.assertContains(self.client.get("/portal/"), 'class="text-130.00 portal-page"')
 
     def test_loading_screen_requires_a_successful_login_and_is_one_time(self):
         self.assertRedirects(self.client.get("/login/loading/"), "/login/")

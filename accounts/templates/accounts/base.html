@@ -6,10 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}PADASIG Portal{% endblock %}</title>
   <link rel="icon" type="image/png" href="{% static 'accounts/images/padasig.png' %}">
-  <link rel="stylesheet" href="{% static 'accounts/portal.css' %}">
+  <link rel="stylesheet" href="{% static 'accounts/portal.css' %}?v=20261120-layered">
+  {% block extra_head %}{% endblock %}
   <script src="{% static 'accounts/portal.js' %}" defer></script>
 </head>
-<body class="text-{{ text_size }}{% block body_class %}{% endblock %}" {% if senior %}data-session="true" data-idle="{{ idle_seconds }}"{% endif %}>
+<body class="text-{{ text_size }}{% block body_class %}{% endblock %}" style="--portal-font-size: {{ text_size }}%;" {% if senior %}data-session="true" data-idle="{{ idle_seconds }}"{% endif %}>
   <a class="skip-link" href="#main">{% label 'Pumunta sa nilalaman' 'Skip to content' %}</a>
   {% block page_controls %}{% endblock %}
   <main id="main" class="auth-layout">

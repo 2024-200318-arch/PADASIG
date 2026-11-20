@@ -2,20 +2,25 @@ from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.forms import SetPasswordForm
 from django.db import transaction
+from decimal import Decimal, InvalidOperation
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from announcements.models import Announcement
-from .models import ChangeLog, Senior
+from .models import ChangeLog, PendingContactChange, Senior
 from .security import authenticate_senior
 
 
 def page(request, template, **context):
     senior = getattr(request, "senior", None)
+    scale = float(senior.text_size) if senior else 100
+    slider_position = round((scale - 90) * 10 if scale <= 100 else
+                            100 + (scale - 100) * 100 / 15 if scale <= 115 else
+                            200 + (scale - 115) * 100 / 15)
     context.update(lang=request.session.get("portal_language", "fil"), help_number=settings.HELP_DESK_NUMBER,
                    senior=senior, idle_seconds=settings.SENIOR_IDLE_SECONDS,
-                   text_size=senior.text_size if senior else "normal")
+                   text_size=senior.text_size if senior else 100, slider_position=slider_position)
     return render(request, f"accounts/{template}.html", context)
 
 
@@ -123,16 +128,67 @@ def portal(request):
         })
     latest_post = (Announcement.objects.filter(is_published=True, publish_date__lte=today)
                    .select_related("benefit").order_by("-publish_date", "-pk").first())
-    return page(request, "portal", benefits=benefits, latest_post=latest_post, demo=settings.DEBUG)
+    return page(request, "portal", benefits=benefits, latest_post=latest_post, demo=settings.DEBUG,
+                settings_destination="portal")
+
+
+@require_http_methods(["GET", "POST"])
+def profile(request):
+    error = ""
+    saved = ""
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "address":
+            address = request.POST.get("address_details", "").strip()
+            if len(address) > 500:
+                error = "Masyadong mahaba ang address. / Address is too long."
+            else:
+                request.senior.address_details = address
+                request.senior.save(update_fields=["address_details"])
+                ChangeLog.objects.create(senior=request.senior, action="address_updated")
+                saved = "Na-save ang address. / Address saved."
+        elif action == "mobile":
+            number = request.POST.get("mobile_number", "").strip()
+            password = request.POST.get("current_password", "")
+            if not request.user.check_password(password):
+                error = "Maling password. / Incorrect password."
+            elif not number or len(number) > 30 or not all(c.isdigit() or c in "+ -" for c in number) or sum(c.isdigit() for c in number) < 7:
+                error = "Ilagay ang wastong contact number. / Enter a valid contact number."
+            else:
+                with transaction.atomic():
+                    pending = PendingContactChange.objects.select_for_update().filter(
+                        senior=request.senior, field_name="mobile", status="pending"
+                    ).first()
+                    if pending:
+                        error = "May hinihintay nang pag-verify ng OSCA. / A request is already pending."
+                    elif number == request.senior.mobile_number:
+                        error = "Ito na ang rehistradong numero. / This is already your registered number."
+                    else:
+                        PendingContactChange.objects.create(
+                            senior=request.senior, field_name="mobile",
+                            old_value=request.senior.mobile_number, new_value=number,
+                        )
+                        ChangeLog.objects.create(senior=request.senior, action="mobile_change_requested")
+                        saved = "Naghihintay ng pag-verify ng OSCA. / Pending OSCA verification."
+        else:
+            error = "Hindi nakilala ang kahilingan. / Unknown request."
+    pending_mobile = request.senior.contact_changes.filter(field_name="mobile", status="pending").first()
+    return page(request, "profile", error=error, saved=saved, pending_mobile=pending_mobile,
+                settings_destination="profile", recent_mobile=request.senior.contact_changes.filter(field_name="mobile").order_by("-requested_at").first())
 
 
 @require_POST
 def text_size(request):
     value = request.POST.get("text_size")
-    if value in {"normal", "large", "xlarge"}:
-        request.senior.text_size = value
+    legacy = {"normal": Decimal("100"), "large": Decimal("115"), "xlarge": Decimal("130")}
+    try:
+        scale = legacy[value] if value in legacy else Decimal(value)
+    except (TypeError, InvalidOperation):
+        scale = None
+    if scale is not None and scale.is_finite() and 90 <= scale <= 130 and scale.as_tuple().exponent >= -2:
+        request.senior.text_size = scale
         request.senior.save(update_fields=["text_size"])
-    return redirect("accounts:portal")
+    return redirect("accounts:profile" if request.POST.get("destination") == "profile" else "accounts:portal")
 
 
 @require_GET
@@ -147,7 +203,7 @@ def language(request):
         request.session["portal_language"] = value
     # Named destinations only: never redirect to an arbitrary submitted URL.
     destination = request.POST.get("destination", "login")
-    if destination not in {"login", "password", "consent", "portal", "help"}:
+    if destination not in {"login", "password", "consent", "portal", "profile", "help"}:
         destination = "login"
     return redirect(f"accounts:{destination}")
 

@@ -2,6 +2,10 @@ const FILL_MS = 1100;
 const HOLD_MS = 200;
 const FADE_MS = 200;
 
+if (document.body.classList.contains('portal-page') && localStorage.getItem('padasig-theme') === 'dark') {
+  document.body.classList.add('portal-dark');
+}
+
 // Icons are decorative: all controls retain their text or accessible label.
 window.addEventListener("load", () => {
   if (window.lucide) window.lucide.createIcons();

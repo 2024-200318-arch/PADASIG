@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
+from decimal import Decimal
 from django.db import models
 from .validators import normalize_senior_id, validate_senior_id
 
@@ -32,7 +34,7 @@ class Senior(models.Model):
     address_details = models.TextField(blank=True)  # Senior-editable address details in a later phase.
     mobile_number = models.CharField(max_length=30, blank=True)  # Current approved contact.
     preferred_language = models.CharField(max_length=3, choices=[("fil", "Filipino"), ("en", "English")], default="fil")  # Interface language.
-    text_size = models.CharField(max_length=6, choices=[("normal", "Normal"), ("large", "Large"), ("xlarge", "Extra large")], default="normal")  # Interface font preference.
+    text_size = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("100.00"), validators=[MinValueValidator(90), MaxValueValidator(130)])  # Portal font scale, percent.
     must_change_password = models.BooleanField(default=True)  # Future first-login/password-reset gate.
     consent_accepted_at = models.DateTimeField(null=True, blank=True)  # Future privacy-notice acceptance time.
     date_created = models.DateTimeField(auto_now_add=True)  # Profile creation time.

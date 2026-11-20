@@ -50,7 +50,7 @@ class AccountsTests(TestCase):
         self.client.force_login(staff)
         response = self.client.post("/admin/accounts/senior/add/", {
             "senior_id": "00002", "full_name": "Demo Senior Two", "initial_password": "WelcomeSenior123!",
-            "preferred_language": "fil", "text_size": "normal", "_save": "Save",
+            "preferred_language": "fil", "text_size": "100.00", "_save": "Save",
         })
         self.assertEqual(response.status_code, 302, response.context and response.context["adminform"].form.errors)
         senior = Senior.objects.get(senior_id="00002")
