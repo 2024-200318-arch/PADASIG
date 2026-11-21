@@ -33,49 +33,52 @@ class DashboardTests(TestCase):
             "publish_date": self.today, "payout_date": self.today + timedelta(days=5),
             "is_published": True, "created_by": self.staff,
             "required_documents": "ID\nAuthorization letter", "venue": "Demo Hall",
+            "list_file": "beneficiary_lists/demo.csv",
         }
         values.update(overrides)
         return Announcement.objects.create(**values)
 
-    def test_only_own_confirmed_record_is_shown(self):
+    def test_only_own_list_record_controls_included_details(self):
         post = self.post()
-        InclusionRecord.objects.create(senior=self.other, announcement=post, status="claimed", updated_by=self.staff)
+        InclusionRecord.objects.create(senior=self.other, announcement=post, updated_by=self.staff)
         response = self.client.get("/portal/")
-        self.assertContains(response, "Makipag-ugnayan sa OSCA.")
+        self.assertContains(response, "Hindi kasama")
+        self.assertContains(response, "Makipag-ugnayan sa Help Desk kung may tanong.")
         self.assertNotContains(response, "Demo Two")
-        self.assertNotContains(response, "Nakuha na")
-        self.assertNotContains(response, 'class="payout-grid"')
-        self.assertNotContains(response, "Authorization letter")
-        record = InclusionRecord.objects.create(senior=self.senior, announcement=post, status="included", updated_by=self.staff)
+        self.assertNotContains(response, 'class="dashboard-payout-grid"')
+        record = InclusionRecord.objects.create(senior=self.senior, announcement=post, updated_by=self.staff)
         response = self.client.get("/portal/")
-        self.assertContains(response, "Kasama sa talaan")
+        self.assertContains(response, "Kasama")
         self.assertContains(response, f'Updated by OSCA on {timezone.localtime(record.updated_at).strftime("%B %-d, %Y")}')
         self.assertContains(response, "Demo Hall")
         self.assertNotContains(response, "beneficiary_pdfs")
 
-    def test_pending_hides_payout_and_multiple_posts_render(self):
-        first = self.post()
-        second = self.post("Post Two", venue="Another Hall")
-        InclusionRecord.objects.create(senior=self.senior, announcement=first, status="pending", updated_by=self.staff)
-        InclusionRecord.objects.create(senior=self.senior, announcement=second, status="claimed", updated_by=self.staff)
+    def test_dashboard_uses_newest_list_backed_benefit_and_lists_all_posts(self):
+        first = self.post("Older Post", publish_date=self.today - timedelta(days=1))
+        second = self.post("Newest Post", venue="Another Hall")
+        InclusionRecord.objects.create(senior=self.senior, announcement=first, updated_by=self.staff)
+        InclusionRecord.objects.create(senior=self.senior, announcement=second, updated_by=self.staff)
         response = self.client.get("/portal/")
-        self.assertContains(response, "Post One")
-        self.assertContains(response, "Post Two")
-        self.assertContains(response, "Naghihintay ng kumpirmasyon")
-        self.assertContains(response, "Nakuha na")
+        self.assertEqual(response.context["dashboard_benefit"]["post"], second)
+        self.assertEqual(
+            [item["post"] for item in response.context["announcement_items"]],
+            [second, first],
+        )
+        self.assertContains(response, "Newest Post")
+        self.assertContains(response, "Older Post")
+        self.assertContains(response, "data-feed-item", count=2)
+        self.assertContains(response, 'data-feed-mode="latest"')
+        self.assertContains(response, 'data-feed-mode="all"')
         self.assertContains(response, "Another Hall")
-        self.assertNotContains(response, "Makipag-ugnayan sa OSCA.")
 
-    def test_unpublished_future_and_expired_posts_are_not_active(self):
+    def test_unpublished_and_future_posts_do_not_create_dashboard_pair(self):
         self.post("Private post", is_published=False)
         self.post("Future post", publish_date=self.today + timedelta(days=1))
-        self.post("Expired post", payout_date=self.today - timedelta(days=1))
         response = self.client.get("/portal/")
-        self.assertContains(response, "Walang aktibong benepisyo")
+        self.assertContains(response, "Wala pang benepisyong kasama kayo sa ngayon")
         self.assertNotContains(response, "Private post")
         self.assertNotContains(response, "Future post")
-        self.assertContains(response, "Expired post")
-        self.assertNotContains(response, 'class="benefit-panel"')
+        self.assertNotContains(response, 'class="dashboard-benefit-card"')
 
     def test_text_size_is_post_only_and_restricted(self):
         self.assertEqual(self.client.get("/portal/text-size/").status_code, 405)

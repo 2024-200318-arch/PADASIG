@@ -1,0 +1,21 @@
+{% load static portal_labels %}
+<article class="post-card{% if item.is_new %} is-new{% endif %}" data-post-card="{{ item.post.pk }}" data-search="{{ item.post.title }} {{ item.post.benefit.name|default:'' }} {{ item.post.body }}">
+  {% if item.is_new %}<span class="visually-hidden" data-new-label>{% label 'Bago' 'New' %}</span>{% endif %}
+  <button class="post-card-trigger" type="button" data-post-open="{{ item.post.pk }}" aria-label="{% label 'Buksan ang anunsiyo:' 'Open announcement:' %} {{ item.post.title }}">
+    <span class="post-author-row">
+      <img src="{% static 'accounts/images/osca.png' %}" alt="" aria-hidden="true">
+      <span><strong>Pasig City OSCA</strong><small>{{ item.post.publish_date|date:"F j, Y" }}</small></span>
+    </span>
+    <span class="post-chip-row">
+      <span class="post-chip">{% if item.post.benefit %}{{ item.post.benefit.name }}{% else %}{% label 'Pangkalahatang Anunsiyo' 'General announcement' %}{% endif %}</span>
+      {% if item.has_list %}<span class="post-chip inclusion-tag{% if not item.is_included %} not-included{% endif %}">{% if item.is_included %}{% label 'Kasama' 'Included' %}{% else %}{% label 'Hindi kasama' 'Not included' %}{% endif %}</span>{% endif %}
+    </span>
+    <strong class="post-card-title">{{ item.post.title }}</strong>
+    {% if item.photo_url %}
+      <span class="post-card-photo"><img src="{{ item.photo_url }}" alt="{% label 'Flyer para sa' 'Flyer for' %} {{ item.post.title }}" loading="lazy"></span>
+    {% else %}
+      <span class="post-card-photo post-photo-placeholder" aria-hidden="true"><i data-lucide="image"></i><span>OSCA</span></span>
+    {% endif %}
+    <span class="post-see-more"><i data-lucide="maximize-2" aria-hidden="true"></i>{% label 'Tingnan ang anunsiyo' 'View announcement' %}</span>
+  </button>
+</article>

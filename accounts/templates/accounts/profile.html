@@ -4,19 +4,10 @@
 {% block branding %}{% endblock %}
 {% block card_header %}{% endblock %}
 {% block footer %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261120-layered"><script src="{% static 'accounts/profile.js' %}" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261121-scroll-fix"><script src="{% static 'accounts/profile.js' %}" defer></script>{% endblock %}
 {% block content %}
 <div class="portal-shell">
-  <aside class="portal-sidebar">
-    <a class="portal-brand" href="{% url 'accounts:portal' %}" aria-label="PADASIG Dashboard"><img src="{% static 'accounts/images/padasig.png' %}" alt="PADASIG"></a>
-    <nav class="portal-navigation" aria-label="{% label 'Pangunahing nabigasyon' 'Main navigation' %}">
-      <a href="{% url 'accounts:portal' %}"><i data-lucide="house" aria-hidden="true"></i><span><strong>{% label 'Aking Biyaya' 'Dashboard' %}</strong><small>Dashboard</small></span></a>
-      <span class="nav-upcoming"><i data-lucide="files" aria-hidden="true"></i><span><strong>{% label 'Mga Kailangang Dalhin' 'Documents' %}</strong><small>{% label 'Susunod na yugto' 'Coming later' %}</small></span></span>
-      <span class="nav-upcoming"><i data-lucide="megaphone" aria-hidden="true"></i><span><strong>{% label 'Mga Anunsiyo' 'Announcements' %}</strong><small>{% label 'Susunod na yugto' 'Coming later' %}</small></span></span>
-      <a class="active" aria-current="page" href="{% url 'accounts:profile' %}"><i data-lucide="user-round" aria-hidden="true"></i><span><strong>{% label 'Aking Impormasyon' 'Profile' %}</strong><small>Profile</small></span></a>
-      <span class="nav-upcoming"><i data-lucide="circle-help" aria-hidden="true"></i><span><strong>{% label 'Tulong at Suporta' 'Help & Support' %}</strong><small>{% label 'Susunod na yugto' 'Coming later' %}</small></span></span>
-    </nav>
-  </aside>
+  {% include 'accounts/includes/portal_sidebar.html' %}
   <div class="portal-workspace profile-workspace">
     {% if error %}<p class="profile-message error" role="alert">{{ error }}</p>{% endif %}
     {% if saved %}<p class="profile-message" role="status">{{ saved }}</p>{% endif %}
@@ -34,7 +25,7 @@
       <section aria-labelledby="contact-title"><h2 id="contact-title">{% label 'Contact Number' 'Contact Information' %}</h2><p>{% label 'Rehistradong numero:' 'Registered number:' %} <strong>{{ senior.mobile_number|default:'—' }}</strong></p>{% if recent_mobile %}<p class="profile-contact-status">{% if recent_mobile.status == 'pending' %}{% label 'Naghihintay ng pag-verify ng OSCA.' 'Pending OSCA verification.' %}{% elif recent_mobile.status == 'approved' %}{% label 'Inaprubahan ng OSCA ang huling kahilingan.' 'Last request approved by OSCA.' %}{% else %}{% label 'Tinanggihan ng OSCA ang huling kahilingan.' 'Last request rejected by OSCA.' %}{% endif %}</p>{% endif %}<button class="profile-button secondary" type="button" data-open="edit-dialog">{% label 'Humiling ng pagbabago' 'Request a change' %}</button></section>
     </div>
     {% if pending_mobile %}<p class="profile-pending" role="status"><i data-lucide="clock-3" aria-hidden="true"></i>{% label 'Naghihintay ng pag-verify ng OSCA para sa contact number.' 'Contact number change is pending OSCA verification.' %}</p>{% endif %}
-    <nav class="portal-mobile-nav" aria-label="{% label 'Pangunahing nabigasyon' 'Main navigation' %}"><a href="{% url 'accounts:portal' %}"><i data-lucide="house" aria-hidden="true"></i>{% label 'Biyaya' 'Home' %}</a><span><i data-lucide="files" aria-hidden="true"></i>{% label 'Dokumento' 'Docs' %}</span><span><i data-lucide="megaphone" aria-hidden="true"></i>{% label 'Anunsiyo' 'News' %}</span><a href="{% url 'accounts:profile' %}" aria-current="page"><i data-lucide="user-round" aria-hidden="true"></i>Profile</a><span><i data-lucide="circle-help" aria-hidden="true"></i>{% label 'Tulong' 'Help' %}</span></nav>
+    {% include 'accounts/includes/portal_mobile_nav.html' %}
   </div>
 </div>
 

@@ -1,0 +1,28 @@
+{% extends 'accounts/base.html' %}
+{% load static portal_labels %}
+{% block body_class %} portal-page announcements-page{% endblock %}
+{% block branding %}{% endblock %}{% block card_header %}{% endblock %}{% block footer %}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261121-scroll-fix"><link rel="stylesheet" href="{% static 'accounts/announcements.css' %}?v=20261121-empty-state"><script src="{% static 'accounts/profile.js' %}" defer></script><script src="{% static 'accounts/announcements.js' %}?v=20261121-empty-state" defer></script>{% endblock %}
+{% block content %}
+<div class="portal-shell">
+  {% include 'accounts/includes/portal_sidebar.html' %}
+  <div class="portal-workspace section-workspace">
+    <header class="section-page-head">
+      <div><p class="section-eyebrow">Pasig City OSCA</p><h1 id="screen-title">{% label 'Mga Anunsiyo' 'Announcements' %}</h1><p>{% label 'Mga opisyal na post at paalala para sa mga senior ng Pasig.' 'Official posts and reminders for Pasig senior citizens.' %}</p></div>
+      <button class="profile-icon-button" type="button" data-open="settings-dialog" aria-label="{% label 'Mga setting' 'Settings' %}" title="{% label 'Mga setting' 'Settings' %}"><i data-lucide="settings" aria-hidden="true"></i></button>
+    </header>
+    {% if announcement_items %}
+    <label class="announcement-search" for="announcement-search"><i data-lucide="search" aria-hidden="true"></i><span class="visually-hidden">{% label 'Maghanap ng anunsiyo' 'Search announcements' %}</span><input id="announcement-search" type="search" placeholder="{% label 'Maghanap ng anunsiyo...' 'Search announcements...' %}" autocomplete="off"></label>
+    <div class="post-list" id="announcement-list">
+      {% for item in announcement_items %}{% include 'accounts/includes/announcement_card.html' %}{% endfor %}
+    </div>
+    <div class="portal-panel portal-empty announcement-no-results" data-search-empty hidden><i data-lucide="search-x" aria-hidden="true"></i><p>{% label 'Walang nakitang anunsiyo' 'No announcements found' %}</p></div>
+    {% else %}
+    <div class="portal-panel portal-empty"><i data-lucide="inbox" aria-hidden="true"></i><p>{% label 'Wala pang anunsiyo' 'There are no announcements yet' %}</p></div>
+    {% endif %}
+    {% include 'accounts/includes/portal_mobile_nav.html' %}
+  </div>
+</div>
+{% include 'accounts/includes/settings_dialogs.html' %}
+{% include 'accounts/includes/announcement_dialog.html' %}
+{% endblock %}

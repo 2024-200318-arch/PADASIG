@@ -3,11 +3,13 @@ from django.contrib.auth import get_user_model, login, logout, update_session_au
 from django.contrib.auth.forms import SetPasswordForm
 from django.db import transaction
 from decimal import Decimal, InvalidOperation
-from django.http import JsonResponse
-from django.shortcuts import redirect, render
+from django.http import FileResponse, Http404, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
-from announcements.models import Announcement
+from announcements.models import Announcement, AnnouncementRead
+import mimetypes
 from .models import ChangeLog, PendingContactChange, Senior
 from .security import authenticate_senior
 
@@ -28,6 +30,36 @@ def next_step(senior):
     if senior.must_change_password:
         return "accounts:password"
     return "accounts:consent" if senior.consent_accepted_at is None else "accounts:portal"
+
+
+def announcement_items(senior, on_date=None):
+    """One senior-safe representation reused by Dashboard, Announcements, and Documents."""
+    on_date = on_date or timezone.localdate()
+    posts = list(Announcement.objects.published(on_date).select_related("benefit"))
+    post_ids = [post.pk for post in posts]
+    records = {
+        record.announcement_id: record
+        for record in senior.inclusion_records.filter(announcement_id__in=post_ids)
+    }
+    read_ids = set(senior.announcement_reads.filter(announcement_id__in=post_ids)
+                   .values_list("announcement_id", flat=True))
+    items = []
+    for post in posts:
+        record = records.get(post.pk)
+        items.append({
+            "post": post,
+            "record": record,
+            "has_list": bool(post.list_file),
+            "is_included": record is not None,
+            "is_new": post.pk not in read_ids,
+            "documents": [line.strip() for line in post.required_documents.splitlines() if line.strip()],
+            "documents_short": [line.strip() for line in post.required_documents.splitlines() if line.strip()][:3],
+            "proxy_documents": [line.strip() for line in post.proxy_requirements.splitlines() if line.strip()],
+            "photo_url": reverse("accounts:announcement_photo", args=[post.pk]) if post.photo else "",
+            "list_url": reverse("accounts:announcement_list", args=[post.pk])
+            if post.pdf_file and post.show_list_to_seniors else "",
+        })
+    return sorted(items, key=lambda item: (item["post"].publish_date, item["post"].pk), reverse=True)
 
 
 @require_GET
@@ -112,24 +144,60 @@ def loading(request):
 @require_GET
 def portal(request):
     today = timezone.localdate()
-    posts = list(Announcement.objects.active_main(today).select_related("benefit").order_by("-publish_date", "-pk"))
-    records = {
-        record.announcement_id: record
-        for record in request.senior.inclusion_records.filter(announcement_id__in=[post.pk for post in posts])
-    }
-    benefits = []
-    for post in posts:
-        benefits.append({
-            "post": post,
-            "record": records.get(post.pk),
-            "days_until": (post.payout_date - today).days,
-            "documents": post.required_documents.splitlines(),
-            "proxy_documents": post.proxy_requirements.splitlines(),
-        })
-    latest_post = (Announcement.objects.filter(is_published=True, publish_date__lte=today)
-                   .select_related("benefit").order_by("-publish_date", "-pk").first())
-    return page(request, "portal", benefits=benefits, latest_post=latest_post, demo=settings.DEBUG,
+    all_announcements = announcement_items(request.senior, today)
+    dashboard_benefit = None
+    for item in all_announcements:
+        post = item["post"]
+        if post.post_type != "main" or not post.benefit_id or not item["has_list"]:
+            continue
+        dashboard_benefit = item
+        break
+    return page(request, "portal", dashboard_benefit=dashboard_benefit,
+                announcement_items=all_announcements, demo=settings.DEBUG,
                 settings_destination="portal")
+
+
+@require_GET
+def announcements(request):
+    return page(request, "announcements", announcement_items=announcement_items(request.senior),
+                settings_destination="announcements")
+
+
+@require_GET
+def documents(request):
+    items = [item for item in announcement_items(request.senior)
+             if item["documents"] or item["proxy_documents"]]
+    return page(request, "documents", document_items=items, settings_destination="documents")
+
+
+@require_POST
+def announcement_viewed(request, post_id):
+    post = get_object_or_404(Announcement.objects.published(), pk=post_id)
+    read, _ = AnnouncementRead.objects.get_or_create(senior=request.senior, announcement=post)
+    return JsonResponse({"viewed": True, "read_at": read.read_at.isoformat()})
+
+
+def _published_post(post_id):
+    return get_object_or_404(Announcement.objects.published(), pk=post_id)
+
+
+@require_GET
+def announcement_photo(request, post_id):
+    post = _published_post(post_id)
+    if not post.photo:
+        raise Http404
+    content_type = mimetypes.guess_type(post.photo.name)[0] or "application/octet-stream"
+    return FileResponse(post.photo.open("rb"), content_type=content_type)
+
+
+@require_GET
+def announcement_list(request, post_id):
+    post = _published_post(post_id)
+    if not post.show_list_to_seniors or not post.pdf_file:
+        raise Http404
+    response = FileResponse(post.pdf_file.open("rb"), content_type="application/pdf")
+    response["Content-Disposition"] = f'inline; filename="qualified-seniors-{post.pk}.pdf"'
+    return response
 
 
 @require_http_methods(["GET", "POST"])
@@ -188,7 +256,10 @@ def text_size(request):
     if scale is not None and scale.is_finite() and 90 <= scale <= 130 and scale.as_tuple().exponent >= -2:
         request.senior.text_size = scale
         request.senior.save(update_fields=["text_size"])
-    return redirect("accounts:profile" if request.POST.get("destination") == "profile" else "accounts:portal")
+    destination = request.POST.get("destination", "portal")
+    if destination not in {"portal", "profile", "announcements", "documents"}:
+        destination = "portal"
+    return redirect(f"accounts:{destination}")
 
 
 @require_GET
@@ -203,7 +274,7 @@ def language(request):
         request.session["portal_language"] = value
     # Named destinations only: never redirect to an arbitrary submitted URL.
     destination = request.POST.get("destination", "login")
-    if destination not in {"login", "password", "consent", "portal", "profile", "help"}:
+    if destination not in {"login", "password", "consent", "portal", "profile", "announcements", "documents", "help"}:
         destination = "login"
     return redirect(f"accounts:{destination}")
 

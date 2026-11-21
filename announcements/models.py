@@ -5,10 +5,15 @@ from django.utils import timezone
 
 
 class AnnouncementQuerySet(models.QuerySet):
+    def published(self, on_date=None):
+        """Public senior-facing posts that have reached their publication date."""
+        on_date = on_date or timezone.localdate()
+        return self.filter(is_published=True, publish_date__lte=on_date)
+
     def active_main(self, on_date=None):
         """Display window only; never determines eligibility."""
         on_date = on_date or timezone.localdate()
-        return self.filter(is_published=True, post_type="main", publish_date__lte=on_date, payout_date__gte=on_date)
+        return self.published(on_date).filter(post_type="main", payout_date__gte=on_date)
 
     def not_in_list(self, senior, on_date=None):
         return self.active_main(on_date).exclude(inclusion_records__senior=senior)
@@ -18,19 +23,24 @@ class AnnouncementQuerySet(models.QuerySet):
 
 
 class Announcement(models.Model):
-    benefit = models.ForeignKey("benefits.Benefit", on_delete=models.PROTECT, related_name="announcements")  # Associated program.
+    benefit = models.ForeignKey("benefits.Benefit", on_delete=models.PROTECT, related_name="announcements", null=True, blank=True)  # Empty means a general advisory.
     post_type = models.CharField(max_length=8, choices=[("main", "Main"), ("reminder", "Reminder")], default="main")  # Reminders cannot carry inclusion records.
     title = models.CharField(max_length=200)  # Post heading.
     body = models.TextField()  # Official announcement content.
-    pdf_file = models.FileField(upload_to="beneficiary_pdfs/%Y/%m/", blank=True)  # Staff-only beneficiary attachment; not public media.
+    photo = models.FileField(upload_to="announcement_photos/%Y/%m/", blank=True)  # Public post artwork, served only through an authenticated view.
+    list_file = models.FileField(upload_to="beneficiary_lists/%Y/%m/", blank=True)  # Private CSV with a senior_id column; never served to seniors.
+    pdf_file = models.FileField(upload_to="beneficiary_pdfs/%Y/%m/", blank=True)  # Protected attachment; exposed only by the gated senior view when permitted.
     publish_date = models.DateField()  # Scheduled date; future-dated posts are excluded from active queries.
     payout_date = models.DateField(null=True, blank=True)  # Display activity ends after this date; null is unscheduled.
     payout_start_time = models.TimeField(null=True, blank=True)  # Local claiming start time.
     payout_end_time = models.TimeField(null=True, blank=True)  # Local claiming end time.
     amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)  # Published amount, never a float.
     venue = models.CharField(max_length=250, blank=True)  # Payout venue.
+    deadline = models.DateField(null=True, blank=True)  # Optional response or verification deadline.
     required_documents = models.TextField(blank=True)  # One requirement per line.
     proxy_requirements = models.TextField(blank=True)  # Separate proxy instructions.
+    help_desk_note = models.TextField(blank=True)  # Senior-safe help guidance shown with the post.
+    show_list_to_seniors = models.BooleanField(default=False)  # The protected PDF route also enforces this flag.
     is_published = models.BooleanField(default=False)  # Explicit staff publishing gate.
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_announcements")  # Authoring staff account.
     updated_at = models.DateTimeField(auto_now=True)  # Post changes, not inclusion status changes.
@@ -61,14 +71,12 @@ class Announcement(models.Model):
 class InclusionRecord(models.Model):
     senior = models.ForeignKey("accounts.Senior", on_delete=models.PROTECT, related_name="inclusion_records")  # Exact registered senior match.
     announcement = models.ForeignKey(Announcement, on_delete=models.PROTECT, related_name="inclusion_records", limit_choices_to={"post_type": "main"})  # Main post only.
-    status = models.CharField(max_length=8, choices=[("included", "Included"), ("pending", "Pending"), ("claimed", "Claimed")])  # Staff-confirmed display status; no eligibility calculation.
-    updated_at = models.DateTimeField(auto_now=True)  # Source of 'Updated by OSCA on [date]' for this status.
-    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="updated_inclusion_records")  # Added review attribution; required authorized staff.
+    updated_at = models.DateTimeField(auto_now=True)  # Source of 'Updated by OSCA on [date]' for this imported list match.
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="updated_inclusion_records")  # Staff member who uploaded the source list.
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["senior", "announcement"], name="unique_senior_announcement"),
-            models.CheckConstraint(condition=models.Q(status__in=["included", "pending", "claimed"]), name="valid_inclusion_status"),
         ]
 
     def clean(self):
@@ -83,7 +91,7 @@ class InclusionRecord(models.Model):
         return super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.senior.senior_id}: {self.announcement.title} ({self.status})"
+        return f"{self.senior.senior_id}: {self.announcement.title}"
 
 
 class AnnouncementRead(models.Model):

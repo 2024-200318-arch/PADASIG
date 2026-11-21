@@ -1,0 +1,38 @@
+%!PS-Adobe-3.0
+%%Title: Fictional Qualified Seniors List
+%%Pages: 1
+%%BoundingBox: 0 0 595 842
+%%EndComments
+/navy {0.071 0.231 0.510 setrgbcolor} def
+/blue {0.118 0.435 0.878 setrgbcolor} def
+/soft {0.933 0.965 1.000 setrgbcolor} def
+/gray {0.294 0.333 0.388 setrgbcolor} def
+/black {0.090 0.169 0.302 setrgbcolor} def
+/Helvetica-Bold findfont 22 scalefont setfont navy 56 782 moveto (PASIG CITY OSCA) show
+/Helvetica-Bold findfont 16 scalefont setfont black 56 750 moveto (Demo Listahan para sa Senior Social Pension) show
+/Helvetica findfont 9 scalefont setfont gray 56 722 moveto (KATHANG-ISIP NA DATOS LAMANG. Local development fixture; hindi opisyal na listahan.) show
+navy 56 665 483 38 rectfill
+/Helvetica-Bold findfont 10 scalefont setfont 1 1 1 setrgbcolor 69 680 moveto (Pangalan - kathang-isip) show 410 680 moveto (Cluster) show
+/rows [
+  [(Aling Rosa Demo) (Cluster A)]
+  [(Mang Pedro Halimbawa) (Cluster B)]
+  [(Lola Cora Sample) (Cluster C)]
+  [(Lolo Nestor Test) (Cluster A)]
+  [(Aling Mila Fictional) (Cluster B)]
+] def
+/Helvetica findfont 10 scalefont setfont black
+0 1 4 {
+  /i exch def /y 627 i 46 mul sub def
+  i 2 mod 0 eq {soft 56 y 483 46 rectfill} if
+  black 69 y 18 add moveto rows i get 0 get show
+  410 y 18 add moveto rows i get 1 get show
+  0.749 0.843 0.961 setrgbcolor 56 y moveto 539 y lineto stroke
+} for
+soft 56 334 483 75 rectfill
+blue 56 334 5 75 rectfill
+/Helvetica-Bold findfont 10 scalefont setfont navy 73 382 moveto (PRIVACY NOTE) show
+/Helvetica findfont 9 scalefont setfont gray 73 361 moveto (Pangalan at cluster lamang. Walang Senior ID, address, birthdate,) show
+73 347 moveto (o contact number sa demo PDF na ito.) show
+/Helvetica findfont 8 scalefont setfont gray 56 70 moveto (PADASIG Portal - Fictional development data only) show
+showpage
+%%EOF

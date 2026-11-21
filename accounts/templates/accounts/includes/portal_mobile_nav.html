@@ -1,0 +1,8 @@
+{% load portal_labels %}
+<nav class="portal-mobile-nav" aria-label="{% label 'Pangunahing nabigasyon' 'Main navigation' %}">
+  <a href="{% url 'accounts:portal' %}"{% if request.resolver_match.url_name == 'portal' %} aria-current="page"{% endif %}><i data-lucide="house" aria-hidden="true"></i>{% label 'Biyaya' 'Home' %}</a>
+  <a href="{% url 'accounts:documents' %}"{% if request.resolver_match.url_name == 'documents' %} aria-current="page"{% endif %}><i data-lucide="files" aria-hidden="true"></i>{% label 'Dalhin' 'Docs' %}</a>
+  <a href="{% url 'accounts:announcements' %}"{% if request.resolver_match.url_name == 'announcements' %} aria-current="page"{% endif %}><i data-lucide="megaphone" aria-hidden="true"></i>{% label 'Balita' 'News' %}</a>
+  <a href="{% url 'accounts:profile' %}"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}><i data-lucide="user-round" aria-hidden="true"></i>Profile</a>
+  <span><i data-lucide="circle-help" aria-hidden="true"></i>{% label 'Tulong' 'Help' %}</span>
+</nav>

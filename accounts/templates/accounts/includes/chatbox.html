@@ -1,0 +1,27 @@
+{% load static portal_labels %}
+<aside class="padasig-chatbox" data-chatbox aria-label="PADASIG Chatbox">
+  <div class="chatbox-prompt" data-chatbox-prompt role="status" aria-live="polite" hidden>
+    <span>Have a question? Ask Padasig chatbox.</span>
+  </div>
+
+  <section class="chatbox-panel" id="padasig-chatbox-panel" data-chatbox-panel aria-labelledby="padasig-chatbox-title" hidden>
+    <header class="chatbox-panel-header">
+      <img src="{% static 'accounts/images/padasig-chatbox.png' %}" alt="" aria-hidden="true">
+      <div>
+        <h2 id="padasig-chatbox-title">PADASIG Chatbox</h2>
+        <p>{% label 'Placeholder lamang' 'Placeholder only' %}</p>
+      </div>
+      <button type="button" data-chatbox-close aria-label="{% label 'Isara ang chatbox' 'Close chatbox' %}">
+        <i data-lucide="x" aria-hidden="true"></i>
+      </button>
+    </header>
+    <div class="chatbox-placeholder">
+      <i data-lucide="message-circle-more" aria-hidden="true"></i>
+      <p>{% label 'Wala pang konektadong chat API sa bersyong ito.' 'No chat API is connected in this version.' %}</p>
+    </div>
+  </section>
+
+  <button class="chatbox-launcher" type="button" data-chatbox-open aria-controls="padasig-chatbox-panel" aria-expanded="false" aria-label="{% label 'Buksan ang PADASIG Chatbox' 'Open PADASIG Chatbox' %}">
+    <img src="{% static 'accounts/images/padasig-chatbox.png' %}" alt="" aria-hidden="true">
+  </button>
+</aside>

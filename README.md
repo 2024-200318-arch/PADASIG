@@ -1,6 +1,6 @@
 # PADASIG - Django foundation and first live dashboard
 
-This is the Django application, separate from `padasig-prototype`. It has PostgreSQL models, Django admin, fake data, working senior authentication screens, and a read-only dashboard at `/portal/`. Login, a short loading screen after successful authentication, forced password change, privacy acceptance, logout, rate limiting, and idle expiry are implemented. PDF extraction, SMS, chat, and the remaining senior screens are not connected yet.
+This is the Django application, separate from `padasig-prototype`. It has PostgreSQL models, Django admin, fake data, working senior authentication screens, a live dashboard, Profile/Settings, Announcements, and Documents pages. Login, a short loading screen after successful authentication, forced password change, privacy acceptance, logout, rate limiting, and idle expiry are implemented. PDF extraction, SMS, chat, and staff announcement authoring workflows are not connected yet.
 
 See [STEP_2_GUIDE.md](STEP_2_GUIDE.md) for the screen walkthrough, editing guide, security checks, and remaining work.
 
@@ -52,17 +52,18 @@ padasig-backend/
     models.py              Credentials, senior profiles, proxies, requests, audit log
     validators.py          Senior ID normalization and validation
     backends.py            Staff username and senior-ID password checking
-    views.py               Login, password setup, privacy, dashboard, help, logout
+    views.py               Login, setup, dashboard, profile, announcements, documents
     middleware.py          First-time gates and senior idle expiry
     security.py            Database-backed failed-login counters
     urls.py                Senior screen addresses
     templates/accounts/    Shared layout and screen HTML
-    static/accounts/       One CSS file, one JS file, supplied images
+    static/accounts/       Shared and screen-specific CSS/JS plus supplied images
     forms.py               Admin form for creating a senior and hashed password
     admin.py               Basic account administration
     migrations/            Database schema history; created before first migrate
     tests.py               Account, authentication, and admin checks
     test_dashboard.py      Dashboard privacy and display-state checks
+    test_announcements.py  Announcement, document, read-state, and file-access checks
     templates/accounts/loading.html  Success-only loading screen
   benefits/
     models.py              Benefit program catalog
@@ -74,6 +75,7 @@ padasig-backend/
     migrations/            Announcement schema history
     management/commands/
       seed_demo.py         Repeatable fake data and demonstration modes
+    fixtures/              Fictional post artwork and privacy-safe sample PDF
     tests.py               State, record validation, and seeding checks
 ```
 
@@ -97,7 +99,9 @@ For an optional default initial password during local development, set `INITIAL_
 
 **Users** provides Django's standard staff permissions and password administration. Prefer creating senior accounts through **Seniors**, not **Users**.
 
-Inclusion records can be entered manually by authorized staff for main posts only. The reviewing staff account and update date are recorded automatically. Each admin inclusion change also adds a ChangeLog event. Future PDF extraction must stop at a review screen and must not create confirmed records automatically.
+Inclusion is imported from a private UTF-8 CSV uploaded with a main benefit post. The CSV must contain a `senior_id` column, and every value must match an existing five-digit PADASIG Senior ID. Uploading a replacement CSV synchronizes the inclusion rows exactly; staff cannot add or edit individual inclusion rows in admin. The upload account and update date are retained for audit context. The private CSV is never exposed through a senior-facing route.
+
+Staff may separately upload a redacted PDF for senior viewing. This PDF is optional, is protected by an authenticated route, and is shown only when **Show list to seniors** is enabled. It must not contain private Senior IDs or other sensitive data.
 
 Contact-change requests, correction requests, read receipts, and audit logs are visible but read-only in admin. Their workflow will come later. Pending contact requests do not modify the existing mobile/proxy details.
 
@@ -105,19 +109,21 @@ Contact-change requests, correction requests, read receipts, and audit logs are 
 
 `Announcement.objects.active_main()` selects published main posts whose publication date has arrived and whose payout date is today or later, using Asia/Manila local time. A null payout date means unscheduled, so it is not active under this rule.
 
-`Announcement.objects.not_in_list(senior)` returns those active posts without an inclusion record for that senior. The dashboard shows **Makipag-ugnayan sa OSCA**, not a conclusion about eligibility. Any inclusion status, including pending, means an inclusion record exists.
+`Announcement.objects.not_in_list(senior)` returns active posts without an inclusion row for that senior. Row existence is the complete rule: a row means **Kasama / Included** and no row means **Hindi kasama / Not included**. There are no pending or claimed inclusion statuses.
 
 `Announcement.objects.no_active_benefit()` is true when no such main post exists. Reminders never count as active benefits and never carry inclusion records. `Benefit.is_active` is a catalog flag; it is not an eligibility rule or an extra date filter.
 
-The dashboard at `/portal/` reads only published active main posts and the signed-in senior's own inclusion records. It shows multiple benefits, included/pending/claimed states, payout details and text-only requirements where appropriate, a next-step message, and the latest public announcement. Missing records display **Makipag-ugnayan sa OSCA**. An expired public post may still appear as the latest announcement, but not as an active benefit. Beneficiary PDFs are never linked there. The five navigation labels are present; only Dashboard is active while the other four screens await later stages.
+The dashboard at `/portal/` reads the database on every request. It selects the newest published main benefit post with a private list, limited by `DASHBOARD_LATEST_COUNT` (default `1`). The announcement poster and its matching benefit summary render as one paired row. Included seniors see payout details and up to three senior requirements; not-included seniors see only the title, status tag, and concise Help Desk guidance. General advisories and older posts remain on the Announcements page.
 
-The status label's **Updated by OSCA on [date]** uses `InclusionRecord.updated_at`. A missing record has no status date to invent. `Announcement.updated_at` is for changes to the post itself. The extra `InclusionRecord.updated_by` field records the staff member responsible for the status. The dashboard language and text-size controls work; text size is saved to the senior profile.
+`/portal/announcements/` lists all published posts newest first and provides client-side search. Cards and the dashboard reuse one template; their shared dialog supports a compact view, expanded details, direct `?post=ID` links, protected artwork, protected optional redacted PDFs, and database-backed read receipts. `/portal/documents/` derives its checklist blocks from the same post fields. Senior requirements appear first; proxy requirements expand inside the same card. Its checkboxes are personal browser reminders and are not saved as official records.
+
+The included label's **Updated by OSCA on [date]** uses `InclusionRecord.updated_at`. A missing row has no inclusion date to invent. `Announcement.updated_at` is for changes to the post itself. `InclusionRecord.updated_by` records the staff account that imported the private list. The dashboard language and text-size controls work; text size is saved to the senior profile.
 
 Amounts, valid payout time pairs, valid Senior IDs, unique inclusion/read rows, and one pending contact request per field have database constraints. Main-post-only and staff-only relations are checked by model saves and database triggers. Do not write directly to the database in future workflows; use validated model saves and explicit staff confirmation so audit events are recorded as well.
 
 ## Fake data and checks
 
-All sample people, IDs, contacts, and venues are fictional. Senior `10001` is Lourdes M. Santos; all three proxies have different names from their seniors. The values in the static prototype were left unchanged. Fake phone numbers deliberately contain X characters and cannot receive messages.
+All sample people, IDs, contacts, and venues are fictional. The seed command manages one demo senior (`10001`, Lourdes M. Santos) and one proxy with a different name. It preserves any other existing senior accounts. Fake phone numbers deliberately contain X characters and cannot receive messages.
 
 Run again safely:
 
@@ -127,13 +133,13 @@ python manage.py check
 python manage.py test accounts announcements --noinput
 ```
 
-Repeated seeding does not duplicate rows or reset existing passwords. It refreshes the demo posts and inclusion statuses. It refuses to overwrite conflicting non-demo senior IDs and refuses to run when `DEBUG=False`. `demo_seed_staff` is a non-login authoring account with an unusable password, not your administrator login.
+Repeated seeding does not duplicate rows or reset existing passwords. It refreshes only the seed-owned posts and relationships, then derives inclusion from the private demo CSV. It refuses to overwrite a conflicting non-demo `10001` account and refuses to run when `DEBUG=False`. `demo_seed_staff` is a non-login authoring account with an unusable password, not your administrator login.
 
 Demo senior passwords initially use `DEMO_PASSWORD` from `.env`, default `ChangeMe123!`. These are local fake accounts only. After changing a demo password through setup, use the new password: seeding never resets it.
 
 | Senior ID | Demonstration |
 | --- | --- |
-| 10001 | Multiple: included in Pamaskong Handog; pending in Wellness Support |
+| 10001 | Included in the newest list-backed Social Pension post; two older posts viewed |
 | 10002 | Included |
 | 10003 | Pending |
 | 10004 | Claimed |
@@ -142,9 +148,9 @@ Demo senior passwords initially use `DEMO_PASSWORD` from `.env`, default `Change
 | 10007 | Claimed Birthday Incentive |
 | 10008 | Multiple included benefits |
 
-There are 3 benefits, 4 announcements, 8 seniors, 3 proxies, and 9 inclusion records. Read receipts exist for a few posts; a missing receipt means unread.
+There are 5 benefits, 6 November 2026 announcements, 8 seniors, 3 proxies, and 9 inclusion records. The two oldest posts are marked viewed for senior 10001; a missing receipt means unread. The sample PDF contains fictional names and clusters only—no Senior ID, address, birthdate, or contact details.
 
-The reference seed uses the exact October-December 2026 dates from the brief. To demonstrate no active benefit, change only the seeded main-post payout dates:
+The reference seed uses November-December 2026 dates from the announcement brief. To demonstrate no active benefit, change only the seeded main-post payout dates:
 
 ```bash
 python manage.py seed_demo --demo-no-active
@@ -177,6 +183,6 @@ For future model edits, run `python manage.py makemigrations` and then `python m
 - Tests and Django checks pass.
 - The static prototype still opens independently.
 
-Step 2 adds Django login and first-time setup, generic login errors, five-failure/15-minute login cooldowns, and a 10-minute senior idle timeout. The first read-only Django dashboard is now connected. The remaining user screens, private PDF workflow, contact approval, and production deployment remain future work. No real senior data should be entered yet. The privacy notice is a development draft, not a claim of legal compliance.
+Step 2 now includes Django login and first-time setup, the dashboard, Profile/Settings, senior announcements, and the requirements page. Staff publishing/upload workflows, contact approval, and production deployment remain future work. No real senior data should be entered yet. The privacy notice is a development draft, not a claim of legal compliance.
 
 After a successful returning-senior login, `/login/loading/` displays a one-time 1.5-second logo animation, then opens `/portal/`. A first-time senior still completes password setup and privacy acceptance before seeing it. Wrong passwords never show it. Adjust `FILL_MS`, `HOLD_MS`, and `FADE_MS` at the top of `accounts/static/accounts/portal.js`; the script passes these durations to the CSS animation. Reduced-motion mode uses a shorter fade instead of a moving wave. The static prototype `index.html` is unchanged because it has no authenticated login.

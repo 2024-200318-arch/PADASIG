@@ -4,81 +4,51 @@
 {% block branding %}{% endblock %}
 {% block card_header %}{% endblock %}
 {% block footer %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261120-layered"><script src="{% static 'accounts/profile.js' %}" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261121-refine"><link rel="stylesheet" href="{% static 'accounts/announcements.css' %}?v=20261121-contained-glow"><script src="{% static 'accounts/profile.js' %}" defer></script><script src="{% static 'accounts/announcements.js' %}?v=20261121-refine" defer></script>{% endblock %}
 {% block content %}
 <div class="portal-shell">
-  <aside class="portal-sidebar">
-    <a class="portal-brand" href="{% url 'accounts:portal' %}" aria-label="PADASIG Dashboard"><img src="{% static 'accounts/images/padasig.png' %}" alt="PADASIG"></a>
-    <nav class="portal-navigation" aria-label="{% label 'Pangunahing nabigasyon' 'Main navigation' %}">
-      <a class="active" aria-current="page" href="{% url 'accounts:portal' %}"><i data-lucide="house" aria-hidden="true"></i><span><strong>{% label 'Aking Biyaya' 'Dashboard' %}</strong><small>{% label 'Dashboard' 'Aking Biyaya' %}</small></span></a>
-      <span class="nav-upcoming"><i data-lucide="files" aria-hidden="true"></i><span><strong>{% label 'Mga Kailangang Dalhin' 'Documents' %}</strong><small>{% label 'Susunod na yugto' 'Coming later' %}</small></span></span>
-      <span class="nav-upcoming"><i data-lucide="megaphone" aria-hidden="true"></i><span><strong>{% label 'Mga Anunsiyo' 'Announcements' %}</strong><small>{% label 'Susunod na yugto' 'Coming later' %}</small></span></span>
-      <a href="{% url 'accounts:profile' %}"><i data-lucide="user-round" aria-hidden="true"></i><span><strong>{% label 'Aking Impormasyon' 'Profile' %}</strong><small>{% label 'Profile' 'Profile' %}</small></span></a>
-      <span class="nav-upcoming"><i data-lucide="circle-help" aria-hidden="true"></i><span><strong>{% label 'Tulong at Suporta' 'Help & Support' %}</strong><small>{% label 'Susunod na yugto' 'Coming later' %}</small></span></span>
-    </nav>
-  </aside>
-  <div class="portal-workspace">
-    <section class="dashboard-shortcut" aria-labelledby="screen-title">
-      <div class="profile-avatar" aria-hidden="true">{{ senior.initials|default:'?' }}</div>
-      <div class="dashboard-shortcut-copy"><p>{% label 'Maligayang pagdating!' 'Welcome!' %}</p><h1 id="screen-title">{{ senior.full_name }}</h1><p>Senior ID: {{ senior.senior_id }}</p></div>
-      <button class="profile-icon-button dashboard-gear" type="button" data-open="settings-dialog" aria-label="{% label 'Mga setting' 'Settings' %}" title="{% label 'Mga setting' 'Settings' %}"><i data-lucide="settings" aria-hidden="true"></i></button>
-      <a class="profile-button dashboard-edit" href="{% url 'accounts:profile' %}"><i data-lucide="pencil" aria-hidden="true"></i>{% label 'I-edit ang Profile' 'Edit Profile' %}</a>
-    </section>
-    {% if demo %}<p class="portal-demo"><strong>DEMO</strong> {% label 'Kathang-isip na datos lamang.' 'Fictional data only.' %}</p>{% endif %}
-    <div class="portal-columns">
-      <section class="portal-feed" aria-labelledby="feed-heading">
-        <h2 id="feed-heading">{% label 'Mga bagong anunsiyo' 'Latest announcements' %}</h2>
-        {% if latest_post %}
-        <article class="portal-panel announcement-panel">
-          <div class="portal-panel-title"><span class="portal-icon"><i data-lucide="megaphone" aria-hidden="true"></i></span><div><strong>OSCA</strong><small>{% label 'Opisyal na anunsiyo' 'Official announcement' %}</small></div></div>
-          <h3>{{ latest_post.title }}</h3><p>{{ latest_post.body }}</p>
-          <div class="post-banner"><strong>{{ latest_post.benefit.name }}</strong>{% if latest_post.payout_date %}<span>{{ latest_post.payout_date|date:"F j, Y" }}</span>{% endif %}{% if latest_post.venue %}<span>{{ latest_post.venue }}</span>{% endif %}</div>
-          <p class="post-date"><i data-lucide="calendar-days" aria-hidden="true"></i>{{ latest_post.publish_date|date:"F j, Y" }}</p>
-          <p class="post-note">{% label 'Pampublikong anunsiyo lamang. Hindi ito patunay ng pagkakasama.' 'This is a public announcement, not proof of inclusion.' %}</p>
-        </article>
-        {% else %}<div class="portal-panel portal-empty"><i data-lucide="inbox" aria-hidden="true"></i><p>{% label 'Wala pang nailathalang anunsiyo.' 'There are no published announcements yet.' %}</p></div>{% endif %}
+  {% include 'accounts/includes/portal_sidebar.html' %}
+  <div class="portal-workspace dashboard-workspace">
+    <div class="dashboard-center-column">
+      <section class="dashboard-shortcut dashboard-shortcut-compact" aria-labelledby="screen-title">
+        <div class="profile-avatar" aria-hidden="true">{{ senior.initials|default:'?' }}</div>
+        <div class="dashboard-shortcut-copy"><p>{% label 'Maligayang pagdating!' 'Welcome!' %}</p><h1 id="screen-title">{{ senior.full_name }}</h1><p>Senior ID: {{ senior.senior_id }}</p></div>
+        <button class="profile-icon-button dashboard-gear" type="button" data-open="settings-dialog" aria-label="{% label 'Mga setting' 'Settings' %}" title="{% label 'Mga setting' 'Settings' %}"><i data-lucide="settings" aria-hidden="true"></i></button>
+        <a class="profile-button dashboard-edit" href="{% url 'accounts:profile' %}"><i data-lucide="pencil" aria-hidden="true"></i>{% label 'I-edit ang Profile' 'Edit Profile' %}</a>
       </section>
-      <section class="portal-benefits" aria-labelledby="benefits-heading">
+      {% if demo %}<p class="portal-demo"><strong>DEMO</strong> {% label 'Kathang-isip na datos lamang.' 'Fictional data only.' %}</p>{% endif %}
+      <section class="dashboard-benefit-section" aria-labelledby="benefits-heading">
         <h2 id="benefits-heading">{% label 'Buod ng benepisyo' 'Benefit overview' %}</h2>
-        {% if benefits %}
-          {% for item in benefits %}
-          <div class="benefit-group">
-          <article class="portal-panel benefit-panel">
-            <div class="portal-panel-title"><span class="portal-icon"><i data-lucide="clipboard-check" aria-hidden="true"></i></span><div><h3>{{ item.post.benefit.name }}</h3><small>{{ item.post.title }}</small></div></div>
-            <div class="benefit-status">
-              {% if item.record %}
-                {% if item.record.status == 'included' %}<span class="status-word included"><i data-lucide="circle-check" aria-hidden="true"></i>{% label 'Kasama sa talaan' 'Included in the list' %}</span>
-                {% elif item.record.status == 'pending' %}<span class="status-word pending"><i data-lucide="clock-3" aria-hidden="true"></i>{% label 'Naghihintay ng kumpirmasyon' 'Pending confirmation' %}</span>
-                {% elif item.record.status == 'claimed' %}<span class="status-word claimed"><i data-lucide="badge-check" aria-hidden="true"></i>{% label 'Nakuha na' 'Claimed' %}</span>{% endif %}
-                <small>Updated by OSCA on {{ item.record.updated_at|date:"F j, Y" }}.</small>
-              {% else %}<span class="status-word absent"><i data-lucide="circle-help" aria-hidden="true"></i>{% label 'Walang tala ng pagkakasama' 'No inclusion record' %}</span><strong>{% label 'Makipag-ugnayan sa OSCA.' 'Please contact OSCA.' %}</strong>{% endif %}
-            </div>
-            <div class="portal-next"><strong>{% label 'Susunod na hakbang' 'Next step' %}</strong>{% if not item.record %}<span>{% label 'Makipag-ugnayan sa OSCA.' 'Please contact OSCA.' %}</span>{% elif item.record.status == 'pending' %}<span>{% label 'Hintayin ang update ng OSCA.' 'Wait for an OSCA update.' %}</span>{% elif item.record.status == 'claimed' %}<span>{% label 'Naitala na ang pagkuha.' 'Claiming has been recorded.' %}</span>{% elif item.days_until == 0 %}<span>{% label 'Ngayon ang araw ng pagkuha.' 'Payout is today.' %}</span>{% else %}<span>{% label 'Araw bago ang pagkuha:' 'Days until payout:' %} {{ item.days_until }}</span>{% endif %}</div>
-          </article>
-            {% if item.record and item.record.status != 'pending' %}
-          <article class="portal-panel payout-panel">
-            <div class="portal-panel-title"><span class="portal-icon"><i data-lucide="calendar-days" aria-hidden="true"></i></span><div><h3>{% label 'Detalye ng pagkuha' 'Payout details' %}</h3><small>{{ item.post.benefit.name }}</small></div></div>
-            <dl class="payout-grid">
-              <div><dt>{% label 'Petsa' 'Date' %}</dt><dd>{{ item.post.payout_date|date:"F j, Y" }}</dd></div>
-              <div><dt>{% label 'Oras' 'Time' %}</dt><dd>{% if item.post.payout_start_time %}{{ item.post.payout_start_time|time:"g:i A" }}–{{ item.post.payout_end_time|time:"g:i A" }}{% else %}{% label 'Tingnan ang anunsiyo' 'See announcement' %}{% endif %}</dd></div>
-              <div><dt>{% label 'Lugar' 'Venue' %}</dt><dd>{{ item.post.venue|default:"—" }}</dd></div>
-              <div><dt>{% label 'Halaga' 'Amount' %}</dt><dd>{% if item.post.amount is not None %}₱{{ item.post.amount|floatformat:2 }}{% else %}—{% endif %}</dd></div>
-            </dl>
-          </article>
-            {% if item.documents or item.proxy_documents %}
-          <article class="portal-panel requirements-panel">
-            <div class="portal-panel-title"><span class="portal-icon"><i data-lucide="files" aria-hidden="true"></i></span><div><h3>{% label 'Mga kailangang dalhin' 'Documents to bring' %}</h3><small>{{ item.post.benefit.name }}</small></div></div>
-            <div class="portal-requirements">{% if item.documents %}<ul>{% for document in item.documents %}<li>{{ document }}</li>{% endfor %}</ul>{% endif %}{% if item.proxy_documents %}<div class="proxy-requirements"><strong>{% label 'Kung proxy ang kukuha' 'If a proxy will claim' %}</strong><ul>{% for document in item.proxy_documents %}<li>{{ document }}</li>{% endfor %}</ul></div>{% endif %}</div>
-          </article>
-            {% endif %}
-            {% endif %}
-          </div>
-          {% endfor %}
-        {% else %}<div class="portal-panel portal-empty"><i data-lucide="calendar-x" aria-hidden="true"></i><p>{% label 'Walang aktibong benepisyo sa ngayon. Tingnan ang mga bagong anunsiyo.' 'No active benefits right now. Check the latest announcements.' %}</p></div>{% endif %}
+        {% if dashboard_benefit %}{% with item=dashboard_benefit %}
+        <article class="portal-panel dashboard-benefit-card">
+          <header><span class="portal-icon"><i data-lucide="clipboard-check" aria-hidden="true"></i></span><div><h3>{{ item.post.benefit.name }}</h3><span class="post-chip inclusion-tag{% if not item.is_included %} not-included{% endif %}">{% if item.is_included %}{% label 'Kasama' 'Included' %}{% else %}{% label 'Hindi kasama' 'Not included' %}{% endif %}</span></div></header>
+          {% if item.is_included %}
+          <section aria-labelledby="payout-{{ item.post.pk }}"><h4 id="payout-{{ item.post.pk }}">{% label 'Detalye ng pagkuha' 'Payout details' %}</h4><dl class="dashboard-payout-grid">
+            {% if item.post.payout_date %}<div><dt>{% label 'Petsa' 'Date' %}</dt><dd>{{ item.post.payout_date|date:"F j, Y" }}</dd></div>{% endif %}
+            {% if item.post.payout_start_time %}<div><dt>{% label 'Oras' 'Time' %}</dt><dd>{{ item.post.payout_start_time|time:"g:i A" }}–{{ item.post.payout_end_time|time:"g:i A" }}</dd></div>{% endif %}
+            {% if item.post.venue %}<div><dt>{% label 'Lugar' 'Venue' %}</dt><dd>{{ item.post.venue }}</dd></div>{% endif %}
+            {% if item.post.amount is not None %}<div><dt>{% label 'Halaga' 'Amount' %}</dt><dd>₱{{ item.post.amount|floatformat:2 }}</dd></div>{% endif %}
+          </dl></section>
+          {% if item.documents or item.proxy_documents %}<section class="dashboard-documents"><h4>{% label 'Mga kailangang dalhin' 'Documents to bring' %}</h4><div class="dashboard-document-grid">
+            <div><h5>{% label 'Para sa Senior' 'For Senior' %}</h5>{% if item.documents %}<ul>{% for document in item.documents %}<li>{{ document }}</li>{% endfor %}</ul>{% else %}<p>—</p>{% endif %}</div>
+            <div><h5>{% label 'Para sa Proxy' 'For Proxy' %}</h5>{% if item.proxy_documents %}<ul>{% for document in item.proxy_documents %}<li>{{ document }}</li>{% endfor %}</ul>{% else %}<p>—</p>{% endif %}</div>
+          </div></section>{% endif %}
+          <small class="dashboard-updated">Updated by OSCA on {{ item.record.updated_at|date:"F j, Y" }}.</small>
+          {% else %}<p class="dashboard-help-line">{% label 'Makipag-ugnayan sa Help Desk kung may tanong.' 'Contact the Help Desk if you have questions.' %}</p>{% endif %}
+        </article>
+        {% endwith %}{% else %}<div class="portal-panel portal-empty dashboard-empty"><i data-lucide="calendar-x" aria-hidden="true"></i><p>{% label 'Wala pang benepisyong kasama kayo sa ngayon. Makipag-ugnayan sa Help Desk kung may tanong.' 'You do not have an included benefit right now. Contact the Help Desk if you have questions.' %}</p></div>{% endif %}
       </section>
     </div>
-    <nav class="portal-mobile-nav" aria-label="{% label 'Pangunahing nabigasyon' 'Main navigation' %}"><a href="{% url 'accounts:portal' %}" aria-current="page"><i data-lucide="house" aria-hidden="true"></i>{% label 'Biyaya' 'Home' %}</a><span><i data-lucide="files" aria-hidden="true"></i>{% label 'Dokumento' 'Docs' %}</span><span><i data-lucide="megaphone" aria-hidden="true"></i>{% label 'Anunsiyo' 'News' %}</span><a href="{% url 'accounts:profile' %}"><i data-lucide="user-round" aria-hidden="true"></i>Profile</a><span><i data-lucide="circle-help" aria-hidden="true"></i>{% label 'Tulong' 'Help' %}</span></nav>
+    <section class="dashboard-announcement-column" aria-labelledby="feed-heading">
+      <header class="dashboard-feed-head"><h2 id="feed-heading">{% label 'Mga bagong anunsiyo' 'Latest announcements' %}</h2>{% if announcement_items %}<div class="announcement-view-toggle" role="group" aria-label="{% label 'Dami ng anunsiyong ipinapakita' 'Number of announcements shown' %}"><button type="button" data-feed-mode="latest" aria-pressed="true">{% label 'Pinakabago lamang' 'Latest only' %}</button><button type="button" data-feed-mode="all" aria-pressed="false">{% label 'Ipakita lahat' 'Show all' %}</button></div>{% endif %}</header>
+      <div class="dashboard-announcement-feed" data-announcement-feed aria-live="polite">
+        {% for item in announcement_items %}<div class="dashboard-feed-item" data-feed-item{% if not forloop.first %} hidden{% endif %}>{% include 'accounts/includes/announcement_card.html' %}</div>{% empty %}<div class="portal-panel portal-empty"><i data-lucide="megaphone" aria-hidden="true"></i><p>{% label 'Wala pang anunsiyo.' 'There are no announcements yet.' %}</p></div>{% endfor %}
+      </div>
+      <a class="all-announcements-link" href="{% url 'accounts:announcements' %}">{% label 'Buksan ang pahina ng mga anunsiyo' 'Open announcements page' %}</a>
+    </section>
+    {% include 'accounts/includes/portal_mobile_nav.html' %}
   </div>
 </div>
 {% include 'accounts/includes/settings_dialogs.html' %}
+{% include 'accounts/includes/announcement_dialog.html' %}
 {% endblock %}

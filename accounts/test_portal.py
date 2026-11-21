@@ -178,6 +178,15 @@ class PortalTests(TestCase):
         self.assertNotContains(loading, "Sandali lang po...")
         self.assertContains(self.client.get("/portal/"), 'class="text-130.00 portal-page"')
 
+    def test_authenticated_portal_uses_shared_placeholder_chatbox(self):
+        self.complete_setup()
+        response = self.client.get("/portal/")
+        self.assertContains(response, "Have a question? Ask Padasig chatbox.")
+        self.assertContains(response, 'data-chatbox-panel')
+        self.assertContains(response, 'accounts/images/padasig-chatbox.png')
+        self.assertContains(response, "No chat API is connected in this version.")
+        self.assertNotContains(self.client.get("/login/"), 'data-chatbox-panel')
+
     def test_loading_screen_requires_a_successful_login_and_is_one_time(self):
         self.assertRedirects(self.client.get("/login/loading/"), "/login/")
         self.complete_setup()

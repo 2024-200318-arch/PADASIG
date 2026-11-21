@@ -1,0 +1,66 @@
+{% load static portal_labels %}
+{% if announcement_items %}
+<dialog id="announcement-dialog" class="announcement-dialog" aria-modal="true">
+  <div class="announcement-dialog-head">
+    <button type="button" class="announcement-icon-button" data-announcement-close aria-label="{% label 'Bumalik' 'Back' %}"><i data-lucide="arrow-left" aria-hidden="true"></i></button>
+    <strong>{% label 'Anunsiyo' 'Announcement' %}</strong>
+    <button type="button" class="announcement-icon-button" data-announcement-close aria-label="{% label 'Isara' 'Close' %}"><i data-lucide="x" aria-hidden="true"></i></button>
+  </div>
+  <div class="announcement-dialog-scroll">
+    {% for item in announcement_items %}
+    <article class="announcement-detail" data-post-detail="{{ item.post.pk }}" data-view-url="{% url 'accounts:announcement_viewed' item.post.pk %}" hidden>
+      <div class="post-author-row">
+        <img src="{% static 'accounts/images/osca.png' %}" alt="" aria-hidden="true">
+        <span><strong>Pasig City OSCA</strong><small>{{ item.post.publish_date|date:"F j, Y" }}</small></span>
+      </div>
+      <div class="post-chip-row">
+        <span class="post-chip">{% if item.post.benefit %}{{ item.post.benefit.name }}{% else %}{% label 'Pangkalahatang Anunsiyo' 'General announcement' %}{% endif %}</span>
+        {% if item.has_list %}<span class="post-chip inclusion-tag{% if not item.is_included %} not-included{% endif %}">{% if item.is_included %}{% label 'Kasama' 'Included' %}{% else %}{% label 'Hindi kasama' 'Not included' %}{% endif %}</span>{% endif %}
+      </div>
+      <h2 id="post-title-{{ item.post.pk }}">{{ item.post.title }}</h2>
+      {% if item.photo_url %}
+      <button class="announcement-photo-button" type="button" data-photo-open data-photo-src="{{ item.photo_url }}" data-photo-alt="{% label 'Flyer para sa' 'Flyer for' %} {{ item.post.title }}">
+        <img src="{{ item.photo_url }}" alt="{% label 'Flyer para sa' 'Flyer for' %} {{ item.post.title }}">
+        <span class="visually-hidden">{% label 'Buksan ang larawan' 'Open image' %}</span>
+      </button>
+      {% endif %}
+      {% if item.has_list and item.is_included %}
+        <div class="inclusion-message included" role="status"><i data-lucide="circle-check" aria-hidden="true"></i><span><strong>{% label 'Kasama kayo sa listahan' 'You are included in the list' %}</strong><small>Updated by OSCA on {{ item.record.updated_at|date:"F j, Y" }}.</small></span></div>
+      {% elif item.has_list %}
+        <div class="inclusion-message not-found" role="status"><i data-lucide="circle-help" aria-hidden="true"></i><span><strong>{% label 'Hindi kayo kasama sa listahan.' 'You are not included in the list.' %}</strong><small>{% label 'Makipag-ugnayan sa Help Desk kung may tanong.' 'Contact the Help Desk if you have questions.' %}</small></span></div>
+      {% endif %}
+      <p class="announcement-body">{{ item.post.body|linebreaksbr }}</p>
+      <div class="announcement-expanded" data-announcement-expanded hidden>
+        <dl class="announcement-facts">
+          {% if item.post.payout_date %}<div><dt>{% label 'Petsa' 'Date' %}</dt><dd>{{ item.post.payout_date|date:"F j, Y" }}</dd></div>{% endif %}
+          {% if item.post.payout_start_time %}<div><dt>{% label 'Oras' 'Time' %}</dt><dd>{{ item.post.payout_start_time|time:"g:i A" }}–{{ item.post.payout_end_time|time:"g:i A" }}</dd></div>{% endif %}
+          {% if item.post.venue %}<div><dt>{% label 'Lugar' 'Venue' %}</dt><dd>{{ item.post.venue }}</dd></div>{% endif %}
+          {% if item.post.amount is not None %}<div><dt>{% label 'Halaga' 'Amount' %}</dt><dd>₱{{ item.post.amount|floatformat:2 }}</dd></div>{% endif %}
+        </dl>
+        {% if item.post.deadline %}<p class="announcement-deadline"><strong>{% label 'Huling araw' 'Deadline' %}:</strong> {{ item.post.deadline|date:"F j, Y" }}</p>{% endif %}
+        {% if item.documents or item.proxy_documents %}<section class="announcement-documents"><h3>{% label 'Mga kailangang dalhin' 'Documents to bring' %}</h3><div class="announcement-document-grid">
+          <div><h4>{% label 'Para sa Senior' 'For Senior' %}</h4>{% if item.documents %}<ul>{% for document in item.documents %}<li>{{ document }}</li>{% endfor %}</ul>{% else %}<p>—</p>{% endif %}</div>
+          <div><h4>{% label 'Para sa Proxy' 'For Proxy' %}</h4>{% if item.proxy_documents %}<ul>{% for document in item.proxy_documents %}<li>{{ document }}</li>{% endfor %}</ul>{% else %}<p>—</p>{% endif %}</div>
+        </div></section>{% endif %}
+      </div>
+      <button class="profile-button announcement-expand" type="button" data-announcement-expand aria-expanded="false">
+        <span data-expand-more>{% label 'Tingnan pa' 'See more' %}</span>
+        <span data-expand-less hidden>{% label 'Tingnan nang mas kaunti' 'See less' %}</span>
+        <i data-lucide="chevron-down" aria-hidden="true"></i>
+      </button>
+      {% if item.list_url %}<a class="profile-button secondary list-link" href="{{ item.list_url }}" target="_blank" rel="noopener"><i data-lucide="file-text" aria-hidden="true"></i>{% label 'Tingnan ang PDF listahan' 'View the PDF list' %}</a>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</dialog>
+
+<dialog id="announcement-photo-viewer" class="announcement-photo-viewer" aria-label="{% label 'Larawan ng anunsiyo' 'Announcement image' %}">
+  <div class="photo-viewer-toolbar">
+    <button type="button" data-photo-zoom="out" aria-label="{% label 'Paliitin' 'Zoom out' %}"><i data-lucide="zoom-out" aria-hidden="true"></i></button>
+    <button type="button" data-photo-zoom="reset" aria-label="{% label 'Ibalik ang laki' 'Reset zoom' %}"><i data-lucide="scan" aria-hidden="true"></i></button>
+    <button type="button" data-photo-zoom="in" aria-label="{% label 'Palakihin' 'Zoom in' %}"><i data-lucide="zoom-in" aria-hidden="true"></i></button>
+    <button type="button" data-photo-close aria-label="{% label 'Isara' 'Close' %}"><i data-lucide="x" aria-hidden="true"></i></button>
+  </div>
+  <div class="photo-viewer-canvas"><img alt=""></div>
+</dialog>
+{% endif %}
