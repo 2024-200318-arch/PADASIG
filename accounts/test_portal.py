@@ -9,7 +9,7 @@ from .models import ChangeLog, LoginThrottle, Senior
 class PortalTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="senior_internal", password="TemporaryPass123!")
-        self.senior = Senior.objects.create(user=self.user, senior_id="00001", full_name="Lourdes M. Santos")
+        self.senior = Senior.objects.create(user=self.user, senior_id="00001", full_name="Lourdes M. Santos", onboarding_completed_at=None)
 
     def sign_in(self, client=None, **kwargs):
         return (client or self.client).post("/login/", {"senior_id": "00001", "password": "TemporaryPass123!"}, **kwargs)
@@ -17,6 +17,7 @@ class PortalTests(TestCase):
     def complete_setup(self):
         self.sign_in()
         self.client.post("/setup/password/", {"new_password1": "DifferentSecure456!", "new_password2": "DifferentSecure456!"})
+        self.client.post("/setup/profile/", {"address_details": "Demo address", "skip_photo": "1"})
         return self.client.post("/setup/privacy/")
 
     def test_public_login_and_help(self):
@@ -27,12 +28,11 @@ class PortalTests(TestCase):
         self.assertEqual(response["Cache-Control"], "no-store, private")
         self.assertContains(self.client.get("/help/password/"), "OSCA Help Desk")
 
-    def test_login_ui_is_filipino_with_empty_inputs_and_compact_help(self):
+    def test_login_ui_defaults_to_english_with_empty_inputs_and_compact_help(self):
         response = self.client.get("/login/")
         self.assertNotContains(response, "MALIGAYANG PAGDATING")
-        self.assertContains(response, "PUMASOK")
-        self.assertNotContains(response, "WELCOME")
-        self.assertContains(response, 'placeholder="Halimbawa: 10001"')
+        self.assertContains(response, "LOG IN")
+        self.assertContains(response, 'placeholder="Example: 10001"')
         self.assertNotContains(response, 'value="10001"')
         self.assertNotContains(response, 'value="ChangeMe123!"')
         self.assertNotContains(response, 'class="language-picker"')
@@ -43,35 +43,49 @@ class PortalTests(TestCase):
 
     def test_error_ui_marks_both_fields_without_revealing_account(self):
         response = self.client.post("/login/", {"senior_id": "99999", "password": "wrong"})
-        self.assertContains(response, "Mali ang Senior ID o password. Subukan muli.")
+        self.assertContains(response, "Incorrect Senior ID or password. Please try again.")
         self.assertNotContains(response, "login-loading")
         self.assertNotIn("login_loading_pending", self.client.session)
-        self.assertNotContains(response, "Incorrect Senior ID or password. Please try again.")
+        self.assertNotContains(response, "Mali ang Senior ID o password. Subukan muli.")
         self.assertContains(response, 'aria-invalid="true"', count=2)
         self.assertNotContains(response, 'value="99999"')
 
     def test_unknown_wrong_inactive_and_internal_username_get_same_error(self):
         for senior_id, password in [("99999", "wrong"), ("00001", "wrong"), ("senior_internal", "TemporaryPass123!")]:
             response = self.client.post("/login/", {"senior_id": senior_id, "password": password})
-            self.assertContains(response, "Mali ang Senior ID o password. Subukan muli.")
+            self.assertContains(response, "Incorrect Senior ID or password. Please try again.")
         self.user.is_active = False
         self.user.save()
-        self.assertContains(self.sign_in(), "Mali ang Senior ID o password. Subukan muli.")
+        self.assertContains(self.sign_in(), "Incorrect Senior ID or password. Please try again.")
 
-    def test_password_then_privacy_then_portal_gates(self):
-        for path in ["/portal/", "/setup/password/", "/setup/privacy/"]:
+    def test_password_then_profile_then_privacy_then_portal_gates(self):
+        for path in ["/portal/", "/setup/password/", "/setup/profile/", "/setup/privacy/"]:
             self.assertRedirects(self.client.get(path), "/login/")
         self.assertRedirects(self.sign_in(), "/setup/password/")
+        password_page = self.client.get("/setup/password/")
+        self.assertContains(password_page, 'class="onboarding-stepper"')
+        self.assertContains(password_page, 'aria-current="step"')
+        self.assertContains(password_page, "Change Password")
         self.assertRedirects(self.client.get("/portal/"), "/setup/password/")
         self.assertRedirects(self.client.post("/setup/privacy/"), "/setup/password/")
         response = self.client.post("/setup/password/", {"new_password1": "DifferentSecure456!", "new_password2": "DifferentSecure456!"})
-        self.assertRedirects(response, "/setup/privacy/")
+        self.assertRedirects(response, "/setup/profile/")
+        profile_setup = self.client.get("/setup/profile/")
+        self.assertContains(profile_setup, 'class="is-complete"')
+        self.assertContains(profile_setup, "Complete Profile")
+        self.assertContains(profile_setup, "Pending")
         self.assertIsNone(authenticate(senior_id="00001", password="TemporaryPass123!"))
         self.assertIsNotNone(authenticate(senior_id="00001", password="DifferentSecure456!"))
-        self.assertRedirects(self.client.get("/portal/"), "/setup/privacy/")
+        self.assertRedirects(self.client.get("/portal/"), "/setup/profile/")
         self.senior.refresh_from_db()
         self.assertFalse(self.senior.must_change_password)
+        self.assertIsNone(self.senior.onboarding_completed_at)
         self.assertIsNone(self.senior.consent_accepted_at)
+        self.assertEqual(self.client.post("/setup/profile/", {"address_details": "", "skip_photo": "1"}).status_code, 200)
+        self.assertRedirects(self.client.post("/setup/profile/", {"address_details": "Demo address", "skip_photo": "1"}), "/setup/privacy/")
+        self.senior.refresh_from_db()
+        self.assertIsNotNone(self.senior.onboarding_completed_at)
+        self.assertEqual(self.senior.address_details, "Demo address")
         self.client.get("/setup/privacy/")
         self.senior.refresh_from_db()
         self.assertIsNone(self.senior.consent_accepted_at)
@@ -100,13 +114,13 @@ class PortalTests(TestCase):
         client.get("/login/")
         token = client.cookies["csrftoken"].value
         self.assertEqual(self.sign_in(client, HTTP_X_CSRFTOKEN=token).status_code, 302)
-        for path in ["/setup/password/", "/setup/privacy/", "/logout/", "/language/", "/portal/text-size/", "/session/touch/"]:
+        for path in ["/setup/password/", "/setup/profile/", "/setup/privacy/", "/portal/profile/photo/", "/logout/", "/language/", "/portal/text-size/", "/session/touch/"]:
             self.assertEqual(client.post(path).status_code, 403, path)
 
     def test_lockout_after_five_failures_even_with_correct_password(self):
         for unused in range(5):
             self.client.post("/login/", {"senior_id": "00001", "password": "wrong"})
-        self.assertContains(self.sign_in(), "Mali ang Senior ID o password. Subukan muli.")
+        self.assertContains(self.sign_in(), "Incorrect Senior ID or password. Please try again.")
         self.assertNotIn("_auth_user_id", self.client.session)
         self.assertEqual(LoginThrottle.objects.filter(failures=5).count(), 2)
         LoginThrottle.objects.update(window_started_at=timezone.now() - timedelta(minutes=16), locked_until=timezone.now() - timedelta(seconds=1))
@@ -115,18 +129,22 @@ class PortalTests(TestCase):
     def test_ip_limit_also_blocks_rotating_ids(self):
         for senior_id in ["99991", "99992", "99993", "99994", "99995"]:
             self.client.post("/login/", {"senior_id": senior_id, "password": "wrong"})
-        self.assertContains(self.sign_in(), "Mali ang Senior ID o password. Subukan muli.")
+        self.assertContains(self.sign_in(), "Incorrect Senior ID or password. Please try again.")
         self.assertRedirects(self.sign_in(REMOTE_ADDR="192.0.2.20"), "/setup/password/")
 
     def test_language_toggle_and_safe_destination(self):
-        self.client.post("/language/", {"language": "en", "destination": "login"})
+        self.client.post("/language/", {"language": "fil", "destination": "login"})
         response = self.client.get("/login/")
-        self.assertNotContains(response, "MALIGAYANG PAGDATING")
+        self.assertContains(response, "PUMASOK")
+        self.assertContains(response, 'placeholder="Halimbawa: 10001"')
         self.assertNotContains(response, 'class="language-picker"')
         self.assertRedirects(self.client.post("/language/", {"language": "bad", "destination": "https://example.com"}), "/login/")
-        self.assertEqual(self.client.session["portal_language"], "en")
+        self.assertEqual(self.client.session["portal_language"], "fil")
         self.sign_in()
-        self.assertContains(self.client.get("/setup/password/"), "Create a new password")
+        self.assertContains(self.client.get("/setup/password/"), "Gumawa ng bagong password")
+        self.client.post("/language/", {"language": "fil", "destination": "password"})
+        self.senior.refresh_from_db()
+        self.assertEqual(self.senior.preferred_language, "fil")
 
     def test_logout_post_only_and_no_open_redirect(self):
         self.sign_in()
@@ -185,6 +203,7 @@ class PortalTests(TestCase):
         self.assertContains(response, 'data-chatbox-panel')
         self.assertContains(response, 'accounts/images/padasig-chatbox.png')
         self.assertContains(response, "No chat API is connected in this version.")
+        self.client.post("/logout/")
         self.assertNotContains(self.client.get("/login/"), 'data-chatbox-panel')
 
     def test_loading_screen_requires_a_successful_login_and_is_one_time(self):

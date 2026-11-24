@@ -2,7 +2,7 @@
 {% load static portal_labels %}
 {% block body_class %} portal-page documents-page{% endblock %}
 {% block branding %}{% endblock %}{% block card_header %}{% endblock %}{% block footer %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261121-refine"><link rel="stylesheet" href="{% static 'accounts/announcements.css' %}?v=20261121-contained-glow"><script src="{% static 'accounts/profile.js' %}" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261121-refine"><link rel="stylesheet" href="{% static 'accounts/announcements.css' %}?v=20261124-requirement-cards"><script src="{% static 'accounts/profile.js' %}" defer></script><script src="{% static 'accounts/documents.js' %}?v=20261124-requirement-images" defer></script>{% endblock %}
 {% block content %}
 <div class="portal-shell">
   {% include 'accounts/includes/portal_sidebar.html' %}
@@ -17,12 +17,13 @@
       <section class="portal-panel document-block" aria-labelledby="document-title-{{ item.post.pk }}">
         <div class="portal-panel-title"><span class="portal-icon"><i data-lucide="files" aria-hidden="true"></i></span><div><h2 id="document-title-{{ item.post.pk }}">{% if item.post.benefit %}{{ item.post.benefit.name }}{% else %}{% label 'Pangkalahatang Anunsiyo' 'General announcement' %}{% endif %}</h2><small>{{ item.post.title }}</small></div></div>
         <dl class="document-facts">
-          {% if item.post.payout_date %}<div><dt>{% label 'Petsa' 'Date' %}</dt><dd>{{ item.post.payout_date|date:"F j, Y" }}</dd></div>{% endif %}
-          {% if item.post.venue %}<div><dt>{% label 'Lugar' 'Venue' %}</dt><dd>{{ item.post.venue }}</dd></div>{% endif %}
+          <div><dt>{% label 'Petsa' 'Date' %}</dt><dd>{% if item.post.payout_date %}{{ item.post.payout_date|date:"F j, Y" }}{% else %}{% label 'Ipapahayag pa' 'To be announced' %}{% endif %}</dd></div>
+          <div><dt>{% label 'Oras' 'Time' %}</dt><dd>{% if item.post.payout_start_time and item.post.payout_end_time %}{{ item.post.payout_start_time|time:"g:i A" }}–{{ item.post.payout_end_time|time:"g:i A" }}{% else %}{% label 'Ipapahayag pa' 'To be announced' %}{% endif %}</dd></div>
+          <div><dt>{% label 'Lugar' 'Venue' %}</dt><dd>{% if item.post.venue %}{{ item.post.venue }}{% else %}{% label 'Ipapahayag pa' 'To be announced' %}{% endif %}</dd></div>
         </dl>
         <div class="document-requirements">
-          <section><h3>{% label 'Para sa Senior' 'For Senior' %}</h3>{% if item.documents %}<ul>{% for document in item.documents %}<li>{{ document }}</li>{% endfor %}</ul>{% else %}<p>—</p>{% endif %}</section>
-          <section><h3>{% label 'Para sa Proxy' 'For Proxy' %}</h3>{% if item.proxy_documents %}<ul>{% for document in item.proxy_documents %}<li>{{ document }}</li>{% endfor %}</ul>{% else %}<p>—</p>{% endif %}</section>
+          <section><h3>{% label 'Para sa Senior' 'For Senior' %}</h3>{% if item.document_requirements %}<ul class="document-requirement-list">{% for document in item.document_requirements %}<li><span class="requirement-name"><i data-lucide="file-text" aria-hidden="true"></i><span>{{ document.name }}</span></span>{% if document.reference_url %}<button type="button" class="requirement-image-button" data-requirement-image="{{ document.reference_url }}" data-requirement-title="{{ document.name }}"><i data-lucide="eye" aria-hidden="true"></i><span>{% label 'Tingnan ang Larawan' 'See Image' %}</span></button>{% endif %}</li>{% endfor %}</ul>{% else %}<p>—</p>{% endif %}</section>
+          <section><h3>{% label 'Para sa Proxy' 'For Proxy' %}</h3>{% if item.proxy_document_requirements %}<ul class="document-requirement-list">{% for document in item.proxy_document_requirements %}<li><span class="requirement-name"><i data-lucide="file-text" aria-hidden="true"></i><span>{{ document.name }}</span></span>{% if document.reference_url %}<button type="button" class="requirement-image-button" data-requirement-image="{{ document.reference_url }}" data-requirement-title="{{ document.name }}"><i data-lucide="eye" aria-hidden="true"></i><span>{% label 'Tingnan ang Larawan' 'See Image' %}</span></button>{% endif %}</li>{% endfor %}</ul>{% else %}<p>—</p>{% endif %}</section>
         </div>
       </section>
       {% endfor %}
@@ -32,4 +33,8 @@
   </div>
 </div>
 {% include 'accounts/includes/settings_dialogs.html' %}
+<dialog class="requirement-image-dialog" id="requirement-image-dialog" aria-labelledby="requirement-image-title" data-reference-label="{% label 'Larawang halimbawa para sa' 'Reference image for' %}">
+  <header><h2 id="requirement-image-title"></h2><button type="button" data-requirement-image-close aria-label="{% label 'Isara ang larawan' 'Close image' %}"><i data-lucide="x" aria-hidden="true"></i></button></header>
+  <div class="requirement-image-canvas"><img data-requirement-image-preview alt=""></div>
+</dialog>
 {% endblock %}

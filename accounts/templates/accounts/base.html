@@ -57,8 +57,10 @@
     <span>{% label 'PADASIG • Para sa senior citizens' 'PADASIG • For senior citizens' %}</span>
   </footer>{% endblock %}
 
-  {% if senior %}
+  {% if senior and not suppress_chatbox %}
   {% include 'accounts/includes/chatbox.html' %}
+  {% endif %}
+  {% if senior %}
   <dialog id="idle-dialog" aria-labelledby="idle-title">
     <h2 id="idle-title">{% label 'Narito pa ba kayo?' 'Are you still here?' %}</h2>
     <p>{% label 'Para sa inyong seguridad, magla-log out sa' 'For your security, you will be signed out in' %} <strong id="idle-countdown">60</strong> {% label 'segundo.' 'seconds.' %}</p>

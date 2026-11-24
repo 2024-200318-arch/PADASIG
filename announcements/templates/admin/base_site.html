@@ -1,0 +1,11 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{% block title %}{{ title }} | PADASIG OSCA Administration{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'announcements/admin.css' %}?v=20261124">{% endblock %}
+{% block branding %}
+<div class="padasig-admin-brand">
+  <img src="{% static 'accounts/images/padasig.png' %}" alt="">
+  <span><strong>PADASIG</strong><small>OSCA Administration</small></span>
+</div>
+{% endblock %}
+{% block nav-global %}{% endblock %}

@@ -2,7 +2,7 @@ const FILL_MS = 1100;
 const HOLD_MS = 200;
 const FADE_MS = 200;
 
-if (document.body.classList.contains('portal-page') && localStorage.getItem('padasig-theme') === 'dark') {
+if ((document.body.classList.contains('portal-page') || document.body.classList.contains('onboarding-page')) && localStorage.getItem('padasig-theme') === 'dark') {
   document.body.classList.add('portal-dark');
 }
 
@@ -37,7 +37,7 @@ if (loginForm) {
   seniorID.addEventListener("invalid", () => {
     idError.hidden = false;
     seniorID.setAttribute("aria-invalid", "true");
-    seniorID.setCustomValidity("Limang numero ang kailangan.");
+    seniorID.setCustomValidity(seniorID.dataset.invalid);
   });
   seniorID.addEventListener("input", () => {
     seniorID.setCustomValidity("");
@@ -45,7 +45,7 @@ if (loginForm) {
     seniorID.setAttribute("aria-invalid", String(!idError.hidden));
   });
   const password = document.getElementById("password");
-  password.addEventListener("invalid", () => password.setCustomValidity("Ilagay ang inyong password."));
+  password.addEventListener("invalid", () => password.setCustomValidity(password.dataset.invalid));
   password.addEventListener("input", () => {
     password.setCustomValidity("");
     password.removeAttribute("aria-invalid");
@@ -54,13 +54,13 @@ if (loginForm) {
   loginForm.addEventListener("submit", () => {
     submit.disabled = true;
     submit.setAttribute("aria-busy", "true");
-    submitLabel.textContent = "Sandali lang po...";
+    submitLabel.textContent = submit.dataset.loading;
     spinner.hidden = false;
   });
   window.addEventListener("pageshow", () => {
     submit.disabled = false;
     submit.removeAttribute("aria-busy");
-    submitLabel.textContent = "PUMASOK";
+    submitLabel.textContent = submit.dataset.default;
     spinner.hidden = true;
   });
   const privacy = document.getElementById("login-privacy");

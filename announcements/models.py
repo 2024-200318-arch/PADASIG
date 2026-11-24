@@ -1,14 +1,23 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils import timezone
+
+
+def requirement_reference_upload_to(instance, filename):
+    return f"requirement_references/{instance.announcement_id}/{filename}"
 
 
 class AnnouncementQuerySet(models.QuerySet):
     def published(self, on_date=None):
         """Public senior-facing posts that have reached their publication date."""
         on_date = on_date or timezone.localdate()
-        return self.filter(is_published=True, publish_date__lte=on_date)
+        return self.filter(
+            workflow_state=Announcement.WorkflowState.PUBLISHED,
+            is_published=True,
+            publish_date__lte=on_date,
+        )
 
     def active_main(self, on_date=None):
         """Display window only; never determines eligibility."""
@@ -23,6 +32,11 @@ class AnnouncementQuerySet(models.QuerySet):
 
 
 class Announcement(models.Model):
+    class WorkflowState(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Published"
+        ARCHIVED = "archived", "Archived"
+
     benefit = models.ForeignKey("benefits.Benefit", on_delete=models.PROTECT, related_name="announcements", null=True, blank=True)  # Empty means a general advisory.
     post_type = models.CharField(max_length=8, choices=[("main", "Main"), ("reminder", "Reminder")], default="main")  # Reminders cannot carry inclusion records.
     title = models.CharField(max_length=200)  # Post heading.
@@ -42,6 +56,25 @@ class Announcement(models.Model):
     help_desk_note = models.TextField(blank=True)  # Senior-safe help guidance shown with the post.
     show_list_to_seniors = models.BooleanField(default=False)  # The protected PDF route also enforces this flag.
     is_published = models.BooleanField(default=False)  # Explicit staff publishing gate.
+    workflow_state = models.CharField(
+        max_length=10, choices=WorkflowState.choices, default=WorkflowState.DRAFT,
+        db_index=True,
+    )
+    revision_of = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="revisions",
+    )
+    revision_number = models.PositiveIntegerField(default=1)
+    published_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="published_announcements",
+    )
+    archived_at = models.DateTimeField(null=True, blank=True)
+    archived_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="archived_announcements",
+    )
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_announcements")  # Authoring staff account.
     updated_at = models.DateTimeField(auto_now=True)  # Post changes, not inclusion status changes.
     objects = AnnouncementQuerySet.as_manager()
@@ -52,15 +85,28 @@ class Announcement(models.Model):
             models.CheckConstraint(condition=models.Q(amount__isnull=True) | models.Q(amount__gte=0), name="announcement_nonnegative_amount"),
             models.CheckConstraint(condition=(models.Q(payout_start_time__isnull=True, payout_end_time__isnull=True) | models.Q(payout_start_time__isnull=False, payout_end_time__isnull=False, payout_end_time__gt=models.F("payout_start_time"))), name="announcement_valid_payout_times"),
         ]
+        permissions = [
+            ("publish_announcement", "Can publish announcements"),
+            ("archive_announcement", "Can archive announcements"),
+            ("create_announcement_revision", "Can create announcement revisions"),
+            ("send_announcement_sms", "Can record an SMS notification dispatch"),
+        ]
 
     def clean(self):
         super().clean()
         if self.created_by_id and not self.created_by.is_staff:
             raise ValidationError("Only staff may author announcements.")
+        if self.revision_of_id and self.revision_of_id == self.pk:
+            raise ValidationError({"revision_of": "An announcement cannot revise itself."})
         if self.pk and self.post_type != "main" and self.inclusion_records.exists():
             raise ValidationError("A post with inclusion records cannot become a reminder.")
 
     def save(self, *args, **kwargs):
+        if self._state.adding and self.is_published and self.workflow_state == self.WorkflowState.DRAFT:
+            self.workflow_state = self.WorkflowState.PUBLISHED
+        self.is_published = self.workflow_state == self.WorkflowState.PUBLISHED
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"is_published"}
         self.full_clean()
         return super().save(*args, **kwargs)
 
@@ -101,3 +147,98 @@ class AnnouncementRead(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["senior", "announcement"], name="unique_announcement_read")]
+
+
+class AnnouncementRequirementImage(models.Model):
+    AUDIENCE_CHOICES = [("senior", "For Senior"), ("proxy", "For Proxy")]
+
+    announcement = models.ForeignKey(
+        Announcement, on_delete=models.CASCADE, related_name="requirement_images"
+    )
+    audience = models.CharField(max_length=10, choices=AUDIENCE_CHOICES)
+    requirement_text = models.CharField(
+        max_length=300,
+        help_text="Enter the requirement exactly as it appears in the announcement.",
+    )
+    image = models.FileField(
+        upload_to=requirement_reference_upload_to,
+        validators=[FileExtensionValidator(["png", "jpg", "jpeg", "webp"])],
+        help_text="Upload a PNG, JPG, or WebP reference image without personal information.",
+    )
+
+    class Meta:
+        ordering = ["audience", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["announcement", "audience", "requirement_text"],
+                name="unique_announcement_requirement_image",
+            )
+        ]
+
+    def clean(self):
+        super().clean()
+        if not self.announcement_id or not self.requirement_text:
+            return
+        source = (
+            self.announcement.required_documents
+            if self.audience == "senior"
+            else self.announcement.proxy_requirements
+        )
+        requirements = {line.strip() for line in source.splitlines() if line.strip()}
+        if self.requirement_text.strip() not in requirements:
+            raise ValidationError({
+                "requirement_text":
+                    "This text must exactly match one requirement in the selected announcement."
+            })
+
+    def save(self, *args, **kwargs):
+        self.requirement_text = self.requirement_text.strip()
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.announcement}: {self.get_audience_display()} — {self.requirement_text}"
+
+
+class AnnouncementAuditLog(models.Model):
+    announcement = models.ForeignKey(
+        Announcement, on_delete=models.PROTECT, related_name="audit_logs"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="announcement_audit_events",
+    )
+    action = models.CharField(max_length=40)
+    revision_number = models.PositiveIntegerField(default=1)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.announcement} — {self.action}"
+
+
+class AnnouncementNotificationDispatch(models.Model):
+    CHANNEL_SMS = "sms"
+    announcement = models.ForeignKey(
+        Announcement, on_delete=models.PROTECT, related_name="notification_dispatches"
+    )
+    channel = models.CharField(max_length=12, choices=[(CHANNEL_SMS, "SMS")])
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="recorded_announcement_dispatches",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["announcement", "channel"],
+                name="unique_announcement_notification_channel",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.announcement} — {self.get_channel_display()}"

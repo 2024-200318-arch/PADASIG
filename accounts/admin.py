@@ -29,7 +29,7 @@ class SeniorAdmin(admin.ModelAdmin):
     list_display = ["senior_id", "full_name", "barangay", "must_change_password"]
     search_fields = ["senior_id", "full_name"]
     list_filter = ["barangay", "preferred_language", "must_change_password"]
-    readonly_fields = ["user", "date_created", "must_change_password", "consent_accepted_at"]
+    readonly_fields = ["user", "date_created", "must_change_password", "onboarding_completed_at", "profile_picture", "consent_accepted_at"]
 
     def get_form(self, request, obj=None, **kwargs):
         if obj is None:

@@ -1,0 +1,86 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="{% url 'admin:app_list' app_label='announcements' %}">Announcements</a>
+  &rsaquo; <a href="{% url 'admin:announcements_announcement_changelist' %}">Announcement records</a>
+  &rsaquo; Review
+</div>
+{% endblock %}
+
+{% block content %}
+<main class="padasig-review" aria-labelledby="review-title">
+  <header class="padasig-review__header">
+    <div>
+      <h1 id="review-title">Review before publishing</h1>
+      <p>Confirm the official content, schedule, files, and beneficiary validation result.</p>
+    </div>
+    <span class="padasig-status padasig-status--{{ announcement.workflow_state }}">{{ announcement.get_workflow_state_display }} · v{{ announcement.revision_number }}</span>
+  </header>
+
+  {% if summary.validation_error %}
+    <section class="padasig-validation-alert" role="alert">
+      <strong>Publishing is blocked.</strong>
+      <p>{{ summary.validation_error.messages.0 }}</p>
+      {% if report_token %}<a href="{% url 'admin:announcements_announcement_validation_report' report_token %}">Download validation error report</a>{% endif %}
+    </section>
+  {% else %}
+    <section class="padasig-validation-success" role="status">
+      <strong>Beneficiary validation passed.</strong>
+      <span>{{ summary.beneficiary_count }} registered senior{{ summary.beneficiary_count|pluralize }} matched.</span>
+    </section>
+  {% endif %}
+
+  <section class="padasig-review__section">
+    <h2>Announcement content</h2>
+    <dl class="padasig-review__facts">
+      <div><dt>Title</dt><dd>{{ announcement.title }}</dd></div>
+      <div><dt>Program</dt><dd>{{ announcement.benefit|default:"General advisory" }}</dd></div>
+      <div><dt>Post type</dt><dd>{{ announcement.get_post_type_display }}</dd></div>
+      <div><dt>Publication date</dt><dd>{{ announcement.publish_date|date:"F j, Y" }}</dd></div>
+    </dl>
+    <div class="padasig-review__body"><h3>Official details</h3><p>{{ announcement.body|linebreaksbr }}</p></div>
+  </section>
+
+  <section class="padasig-review__section">
+    <h2>Payout details</h2>
+    <dl class="padasig-review__facts padasig-review__facts--four">
+      <div><dt>Date</dt><dd>{{ announcement.payout_date|date:"F j, Y"|default:"Not scheduled" }}</dd></div>
+      <div><dt>Time</dt><dd>{% if announcement.payout_start_time %}{{ announcement.payout_start_time|time:"g:i A" }}–{{ announcement.payout_end_time|time:"g:i A" }}{% else %}Not scheduled{% endif %}</dd></div>
+      <div><dt>Venue</dt><dd>{{ announcement.venue|default:"Not provided" }}</dd></div>
+      <div><dt>Amount</dt><dd>{% if announcement.amount != None %}₱{{ announcement.amount }}{% else %}Not provided{% endif %}</dd></div>
+    </dl>
+  </section>
+
+  <section class="padasig-review__section">
+    <h2>Beneficiary files</h2>
+    <dl class="padasig-review__facts">
+      <div><dt>Validated beneficiaries</dt><dd>{{ summary.beneficiary_count }}</dd></div>
+      <div><dt>Private CSV</dt><dd>{{ announcement.list_file.name|default:"Not uploaded" }}</dd></div>
+      <div><dt>Redacted PDF</dt><dd>{{ announcement.pdf_file.name|default:"Not uploaded" }}</dd></div>
+      <div><dt>PDF visible to seniors</dt><dd>{{ announcement.show_list_to_seniors|yesno:"Yes,No" }}</dd></div>
+      <div><dt>Poster image</dt><dd>{{ announcement.photo.name|default:"Not uploaded" }}</dd></div>
+      <div><dt>Reference images</dt><dd>{{ announcement.requirement_images.count }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="padasig-review__section">
+    <h2>Requirements</h2>
+    <div class="padasig-review__requirements">
+      <div><h3>For Senior</h3>{% if summary.senior_requirements %}<ul>{% for item in summary.senior_requirements %}<li>{{ item }}</li>{% endfor %}</ul>{% else %}<p>None provided.</p>{% endif %}</div>
+      <div><h3>For Proxy</h3>{% if summary.proxy_requirements %}<ul>{% for item in summary.proxy_requirements %}<li>{{ item }}</li>{% endfor %}</ul>{% else %}<p>None provided.</p>{% endif %}</div>
+    </div>
+  </section>
+
+  <div class="padasig-review__actions">
+    <a class="button" href="{{ change_url }}">Back to edit</a>
+    {% if announcement.workflow_state == 'draft' and can_publish and not summary.validation_error %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="publish"><label><input type="checkbox" required> I confirm that OSCA reviewed this announcement and beneficiary list.</label><button class="button default" type="submit">Publish announcement</button></form>
+    {% elif announcement.workflow_state == 'draft' and not can_publish %}
+      <p class="help">Preview complete. An OSCA Publisher or System Administrator must publish this draft.</p>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

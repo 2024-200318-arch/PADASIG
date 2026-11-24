@@ -43,7 +43,11 @@ class SeniorSessionMiddleware:
         if name not in public and not api:
             if senior.must_change_password and name != "password":
                 return redirect("accounts:password")
-            if not senior.must_change_password and senior.consent_accepted_at is None and name != "consent":
+            if (not senior.must_change_password and senior.onboarding_completed_at is None
+                    and name not in {"onboarding", "profile_picture"}):
+                return redirect("accounts:onboarding")
+            if (not senior.must_change_password and senior.onboarding_completed_at is not None
+                    and senior.consent_accepted_at is None and name != "consent"):
                 return redirect("accounts:consent")
             request.session["senior_activity"] = now
         return None

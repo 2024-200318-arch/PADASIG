@@ -1,0 +1,41 @@
+{% extends "admin/change_form.html" %}
+{% load i18n admin_urls %}
+
+{% block object-tools-items %}
+  {% if workflow_object %}
+    <li><a class="padasig-tool-link" href="{{ preview_url }}">Review and preview</a></li>
+    {% if workflow_object.workflow_state == 'published' and perms.announcements.create_announcement_revision %}
+      <li><form method="post" action="{{ revision_url }}">{% csrf_token %}<button class="padasig-tool-button" type="submit">Create revision</button></form></li>
+    {% endif %}
+    {% if workflow_object.workflow_state == 'published' and perms.announcements.archive_announcement %}
+      <li><form method="post" action="{{ archive_url }}" onsubmit="return confirm('Archive this announcement? It will no longer appear as a current benefit.');">{% csrf_token %}<button class="padasig-tool-button padasig-tool-button--danger" type="submit">Archive</button></form></li>
+    {% endif %}
+  {% endif %}
+  {{ block.super }}
+{% endblock %}
+
+{% block after_field_sets %}
+  {{ block.super }}
+  {% if adminform.form.validation_report_token %}
+    <section class="padasig-validation-alert" role="alert">
+      <strong>The beneficiary CSV was not saved.</strong>
+      <p>Correct every reported row, then upload the complete CSV again. No beneficiary records were imported.</p>
+      <a href="{% url 'admin:announcements_announcement_validation_report' adminform.form.validation_report_token %}">Download validation error report</a>
+    </section>
+  {% endif %}
+  {% if workflow_object and workflow_object.workflow_state != 'draft' %}
+    <section class="padasig-readonly-note" role="note">
+      <strong>This {{ workflow_object.get_workflow_state_display|lower }} version is read-only.</strong>
+      <p>Create a revision to propose changes without interrupting the version currently visible to seniors.</p>
+    </section>
+  {% endif %}
+{% endblock %}
+
+{% block submit_buttons_bottom %}
+  {% if not workflow_object or workflow_object.workflow_state == 'draft' %}
+    {{ block.super }}
+    <div class="submit-row padasig-preview-submit">
+      <input type="submit" value="Save and review" name="_preview" class="default">
+    </div>
+  {% endif %}
+{% endblock %}

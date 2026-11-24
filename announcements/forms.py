@@ -1,14 +1,34 @@
 from django import forms
-from django.core.exceptions import ValidationError
+from secrets import token_urlsafe
 
 from .models import Announcement
-from .services import parse_senior_ids, validate_registered_seniors
+from .services import BeneficiaryCSVValidationError, validate_beneficiary_csv
+
+
+REPORT_SESSION_KEY = "announcement_csv_validation_reports"
+
+
+def store_validation_report(request, error):
+    if request is None:
+        return ""
+    token = token_urlsafe(18)
+    reports = request.session.get(REPORT_SESSION_KEY, {})
+    reports[token] = error.as_csv()
+    request.session[REPORT_SESSION_KEY] = dict(list(reports.items())[-5:])
+    request.session.modified = True
+    return token
 
 
 class AnnouncementAdminForm(forms.ModelForm):
     class Meta:
         model = Announcement
         fields = "__all__"
+
+    def __init__(self, *args, request=None, **kwargs):
+        self.request = request
+        self.validation_report_token = ""
+        self.senior_ids = None
+        super().__init__(*args, **kwargs)
 
     def clean(self):
         cleaned = super().clean()
@@ -23,9 +43,9 @@ class AnnouncementAdminForm(forms.ModelForm):
                     self.add_error("list_file", "The private beneficiary list must be a .csv file.")
                     return cleaned
                 try:
-                    self.senior_ids = parse_senior_ids(list_file)
-                    validate_registered_seniors(self.senior_ids)
-                except ValidationError as error:
+                    self.senior_ids = validate_beneficiary_csv(list_file)
+                except BeneficiaryCSVValidationError as error:
+                    self.validation_report_token = store_validation_report(self.request, error)
                     self.add_error("list_file", error)
             else:
                 self.senior_ids = []

@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from announcements.models import Announcement, AnnouncementRead, InclusionRecord
+from announcements.models import Announcement, AnnouncementRead, AnnouncementRequirementImage, InclusionRecord
 from benefits.models import Benefit
 from .models import Senior
 
@@ -24,7 +24,9 @@ class SeniorAnnouncementViewsTests(TestCase):
         self.user = get_user_model().objects.create_user(username="announcement_senior")
         self.senior = Senior.objects.create(
             user=self.user, senior_id="00001", full_name="Demo Senior",
-            must_change_password=False, consent_accepted_at=timezone.now(),
+            preferred_language="fil",
+            must_change_password=False, onboarding_completed_at=timezone.now(),
+            consent_accepted_at=timezone.now(),
         )
         other_user = get_user_model().objects.create_user(username="other_announcement_senior")
         self.other = Senior.objects.create(user=other_user, senior_id="00002", full_name="Other Senior")
@@ -126,8 +128,58 @@ class SeniorAnnouncementViewsTests(TestCase):
         self.assertContains(response, "Para sa Senior")
         self.assertContains(response, "Para sa Proxy")
         self.assertContains(response, "Authorization letter")
+        self.assertContains(response, 'class="requirement-name"')
+        self.assertContains(response, 'data-lucide="file-text"')
         self.assertNotContains(response, 'class="reminder-check"')
         self.assertNotContains(response, "proxy-requirements-disclosure")
+
+    def test_documents_page_shows_three_schedule_columns_and_optional_images(self):
+        post = self.post(
+            "Documents with image", benefit=self.benefit,
+            requirements="Senior ID\nPhotocopy",
+        )
+        reference = AnnouncementRequirementImage.objects.create(
+            announcement=post, audience="senior", requirement_text="Senior ID",
+            image=SimpleUploadedFile("senior-id.png", b"\x89PNG\r\n\x1a\n", content_type="image/png"),
+        )
+        response = self.client.get("/portal/documents/")
+        self.assertContains(response, "Petsa")
+        self.assertContains(response, "Oras")
+        self.assertContains(response, "Lugar")
+        self.assertContains(response, "Ipapahayag pa")
+        self.assertContains(response, "Tingnan ang Larawan", count=1)
+        self.assertContains(
+            response,
+            f'/portal/announcements/{post.pk}/requirements/{reference.pk}/image/',
+        )
+
+    def test_requirement_reference_image_is_protected_and_scoped_to_post(self):
+        post = self.post("Reference image", benefit=self.benefit, requirements="Senior ID")
+        other_post = self.post("Other reference post", benefit=self.benefit, requirements="Senior ID")
+        reference = AnnouncementRequirementImage.objects.create(
+            announcement=post, audience="senior", requirement_text="Senior ID",
+            image=SimpleUploadedFile("senior-id.png", b"\x89PNG\r\n\x1a\n", content_type="image/png"),
+        )
+        response = self.client.get(
+            f"/portal/announcements/{post.pk}/requirements/{reference.pk}/image/"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(
+            self.client.get(
+                f"/portal/announcements/{other_post.pk}/requirements/{reference.pk}/image/"
+            ).status_code,
+            404,
+        )
+        post.required_documents = "Different requirement"
+        post.save(update_fields=["required_documents"])
+        self.assertEqual(
+            self.client.get(
+                f"/portal/announcements/{post.pk}/requirements/{reference.pk}/image/"
+            ).status_code,
+            404,
+        )
 
     def test_announcement_modal_keeps_body_visible_and_groups_extra_details(self):
         post = self.post("Modal post", benefit=self.benefit, requirements="Senior ID")

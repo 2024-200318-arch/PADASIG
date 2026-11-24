@@ -6,6 +6,11 @@ document.querySelectorAll('[data-open]').forEach(button => button.addEventListen
   document.getElementById(button.dataset.open).showModal();
 }));
 document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
+const editProfileDialog = document.getElementById('edit-dialog');
+const addressForm = document.querySelector('[data-profile-address-form]');
+if (editProfileDialog && addressForm) {
+  editProfileDialog.addEventListener('close', () => addressForm.reset());
+}
 document.querySelectorAll('[data-back]').forEach(button => button.addEventListener('click', () => {
   button.closest('dialog').close();
   settingsDialog.showModal();

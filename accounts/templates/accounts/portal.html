@@ -4,14 +4,15 @@
 {% block branding %}{% endblock %}
 {% block card_header %}{% endblock %}
 {% block footer %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261121-refine"><link rel="stylesheet" href="{% static 'accounts/announcements.css' %}?v=20261121-contained-glow"><script src="{% static 'accounts/profile.js' %}" defer></script><script src="{% static 'accounts/announcements.js' %}?v=20261121-refine" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261124-avatar"><link rel="stylesheet" href="{% static 'accounts/avatar.css' %}?v=20261124"><link rel="stylesheet" href="{% static 'accounts/announcements.css' %}?v=20261121-contained-glow"><script src="{% static 'accounts/profile.js' %}" defer></script><script src="{% static 'accounts/avatar.js' %}?v=20261124" defer></script><script src="{% static 'accounts/announcements.js' %}?v=20261121-refine" defer></script>{% endblock %}
 {% block content %}
 <div class="portal-shell">
   {% include 'accounts/includes/portal_sidebar.html' %}
   <div class="portal-workspace dashboard-workspace">
+    {% if profile_picture_notice %}<p class="profile-message" role="status">{{ profile_picture_notice }}</p>{% endif %}
     <div class="dashboard-center-column">
       <section class="dashboard-shortcut dashboard-shortcut-compact" aria-labelledby="screen-title">
-        <div class="profile-avatar" aria-hidden="true">{{ senior.initials|default:'?' }}</div>
+        {% include 'accounts/includes/avatar.html' with avatar_destination='portal' %}
         <div class="dashboard-shortcut-copy"><p>{% label 'Maligayang pagdating!' 'Welcome!' %}</p><h1 id="screen-title">{{ senior.full_name }}</h1><p>Senior ID: {{ senior.senior_id }}</p></div>
         <button class="profile-icon-button dashboard-gear" type="button" data-open="settings-dialog" aria-label="{% label 'Mga setting' 'Settings' %}" title="{% label 'Mga setting' 'Settings' %}"><i data-lucide="settings" aria-hidden="true"></i></button>
         <a class="profile-button dashboard-edit" href="{% url 'accounts:profile' %}"><i data-lucide="pencil" aria-hidden="true"></i>{% label 'I-edit ang Profile' 'Edit Profile' %}</a>

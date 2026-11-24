@@ -1,0 +1,20 @@
+{% load portal_labels %}
+<nav class="onboarding-stepper" aria-label="{% label 'Pag-usad ng account setup' 'Account setup progress' %}">
+  <ol>
+    <li class="{% if current_step > 1 %}is-complete{% elif current_step == 1 %}is-current{% else %}is-pending{% endif %}"{% if current_step == 1 %} aria-current="step"{% endif %}>
+      <span class="step-marker" aria-hidden="true">{% if current_step > 1 %}<i data-lucide="check"></i>{% else %}1{% endif %}</span>
+      <strong>{% label 'Baguhin ang Password' 'Change Password' %}</strong>
+      <small>{% if current_step > 1 %}{% label 'Tapos na' 'Completed' %}{% elif current_step == 1 %}{% label 'Isinasagawa' 'In progress' %}{% else %}{% label 'Nakahintay' 'Pending' %}{% endif %}</small>
+    </li>
+    <li class="{% if current_step > 2 %}is-complete{% elif current_step == 2 %}is-current{% else %}is-pending{% endif %}"{% if current_step == 2 %} aria-current="step"{% endif %}>
+      <span class="step-marker" aria-hidden="true">{% if current_step > 2 %}<i data-lucide="check"></i>{% else %}2{% endif %}</span>
+      <strong>{% label 'Kumpletuhin ang Profile' 'Complete Profile' %}</strong>
+      <small>{% if current_step > 2 %}{% label 'Tapos na' 'Completed' %}{% elif current_step == 2 %}{% label 'Isinasagawa' 'In progress' %}{% else %}{% label 'Nakahintay' 'Pending' %}{% endif %}</small>
+    </li>
+    <li class="{% if current_step > 3 %}is-complete{% elif current_step == 3 %}is-current{% else %}is-pending{% endif %}"{% if current_step == 3 %} aria-current="step"{% endif %}>
+      <span class="step-marker" aria-hidden="true">{% if current_step > 3 %}<i data-lucide="check"></i>{% else %}3{% endif %}</span>
+      <strong>Dashboard</strong>
+      <small>{% if current_step > 3 %}{% label 'Tapos na' 'Completed' %}{% elif current_step == 3 %}{% label 'Isinasagawa' 'In progress' %}{% else %}{% label 'Nakahintay' 'Pending' %}{% endif %}</small>
+    </li>
+  </ol>
+</nav>

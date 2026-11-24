@@ -14,7 +14,7 @@ from django.urls import reverse
 from accounts.models import Proxy, Senior
 from benefits.models import Benefit
 
-from .models import Announcement, AnnouncementRead, InclusionRecord
+from .models import Announcement, AnnouncementRead, AnnouncementRequirementImage, InclusionRecord
 from .services import parse_senior_ids, sync_inclusion_records
 
 
@@ -82,13 +82,17 @@ class AnnouncementTests(TestCase):
     def test_private_csv_parser_requires_valid_senior_id_column(self):
         upload = SimpleUploadedFile(
             "qualified.csv",
-            b"\xef\xbb\xbfsenior_id,name\n00001,Demo\n00001,Duplicate\n00002,Other\n",
+            b"\xef\xbb\xbfsenior_id,name\n00001,Demo\n00002,Other\n",
         )
         self.assertEqual(parse_senior_ids(upload), ["00001", "00002"])
-        with self.assertRaisesMessage(ValidationError, "senior_id column"):
+        with self.assertRaisesMessage(ValidationError, "rejected"):
             parse_senior_ids(SimpleUploadedFile("bad.csv", b"name\nDemo\n"))
-        with self.assertRaisesMessage(ValidationError, "five-digit senior_id"):
+        with self.assertRaisesMessage(ValidationError, "rejected"):
             parse_senior_ids(SimpleUploadedFile("bad.csv", b"senior_id\n1234\n"))
+        with self.assertRaisesMessage(ValidationError, "rejected"):
+            parse_senior_ids(SimpleUploadedFile(
+                "duplicate.csv", b"senior_id\n00001\n00001\n"
+            ))
 
     def test_csv_sync_exactly_matches_registered_ids(self):
         InclusionRecord.objects.create(
@@ -142,6 +146,21 @@ class AnnouncementTests(TestCase):
         response = self.client.get(reverse("admin:announcements_inclusionrecord_add"))
         self.assertEqual(response.status_code, 403)
 
+    def test_requirement_image_must_match_its_announcement_requirement(self):
+        self.post.required_documents = "Senior ID"
+        self.post.save()
+        valid = AnnouncementRequirementImage(
+            announcement=self.post, audience="senior", requirement_text="Senior ID",
+            image=SimpleUploadedFile("id.png", b"\x89PNG\r\n\x1a\n"),
+        )
+        valid.full_clean()
+        invalid = AnnouncementRequirementImage(
+            announcement=self.post, audience="senior", requirement_text="Authorization letter",
+            image=SimpleUploadedFile("letter.png", b"\x89PNG\r\n\x1a\n"),
+        )
+        with self.assertRaisesMessage(ValidationError, "must exactly match"):
+            invalid.full_clean()
+
 
 @override_settings(DEBUG=True, PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
 class SeedTests(TestCase):
@@ -166,6 +185,7 @@ class SeedTests(TestCase):
         self.assertEqual(InclusionRecord.objects.count(), 1)
         self.assertEqual(Proxy.objects.count(), 1)
         self.assertEqual(AnnouncementRead.objects.count(), 2)
+        self.assertEqual(AnnouncementRequirementImage.objects.count(), 4)
         user.refresh_from_db()
         self.assertTrue(user.check_password("ChangedPassword123!"))
         self.assertEqual(

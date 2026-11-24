@@ -1,0 +1,33 @@
+.avatar-manager { position: relative; flex: none; width: fit-content; }
+.avatar-trigger { position: relative; display: grid; place-items: center; width: 76px; height: 76px; padding: 0; overflow: hidden; border: 0; border-radius: 50%; background: #e4efff; color: #123b82; font: inherit; font-size: 1.4em; font-weight: 800; cursor: pointer; }
+.avatar-trigger img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-initials { line-height: 1; }
+.avatar-camera-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(7, 25, 55, .64); color: white; opacity: 0; transition: opacity .18s ease-out; }
+.avatar-camera-overlay svg { width: 28px; height: 28px; }
+.avatar-trigger:hover .avatar-camera-overlay, .avatar-trigger:focus-visible .avatar-camera-overlay, .avatar-trigger[aria-expanded="true"] .avatar-camera-overlay { opacity: 1; }
+.avatar-trigger:focus-visible, .avatar-popover button:focus-visible, .avatar-preview-dialog button:focus-visible { outline: 3px solid #1565c0; outline-offset: 3px; }
+.avatar-popover { position: absolute; z-index: 30; top: calc(100% + 10px); left: 0; width: max-content; min-width: 240px; padding: 8px; border: 1px solid #c6d6e9; border-radius: 16px; background: rgba(248, 251, 255, .96); box-shadow: 0 14px 34px rgba(16, 43, 88, .2); }
+.avatar-popover[hidden] { display: none; }
+.avatar-popover button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; border: 0; border-radius: 12px; background: transparent; color: #172b4d; font: inherit; font-weight: 750; text-align: left; cursor: pointer; }
+.avatar-popover button:hover { background: #eaf2fc; }
+.avatar-popover button span { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 50%; background: #e4efff; color: #123b82; }
+.avatar-file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.avatar-preview-dialog { width: min(560px, calc(100% - 28px)); max-height: calc(100dvh - 28px); overflow: auto; padding: 22px; border: 1px solid #c6d6e9; border-radius: 20px; background: #fff; color: #172b4d; box-shadow: 0 24px 64px rgba(16, 43, 88, .26); }
+.avatar-preview-dialog::backdrop { background: rgba(16, 43, 88, .42); backdrop-filter: blur(6px); }
+.avatar-preview-head { display: flex; align-items: center; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid #d7e3f0; }
+.avatar-preview-head h2 { flex: 1; margin: 0; font-size: 1.25em; }
+.avatar-preview-head button { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: #eaf2fc; color: #123b82; }
+.avatar-preview-stage { display: grid; place-items: center; min-height: 280px; margin-top: 18px; overflow: hidden; border-radius: 16px; background: #eaf2fc; }
+.avatar-preview-stage img, .avatar-preview-stage video { width: 100%; max-height: 55dvh; object-fit: contain; }
+.avatar-preview-stage p { max-width: 34ch; margin: 20px; text-align: center; color: #842a2a; }
+.avatar-preview-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.avatar-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 10px 18px; border: 1px solid #123b82; border-radius: 12px; font: inherit; font-weight: 750; }
+.avatar-action.primary { background: #123b82; color: white; }
+.avatar-action.secondary { background: white; color: #123b82; }
+.avatar-action:disabled { opacity: .55; cursor: not-allowed; }
+.portal-dark .avatar-popover, .portal-dark .avatar-preview-dialog { background: #24354d; color: #eef4ff; border-color: #506481; }
+.portal-dark .avatar-popover button { color: #eef4ff; }
+.portal-dark .avatar-popover button:hover { background: #304563; }
+@supports (backdrop-filter: blur(1px)) { .avatar-popover { backdrop-filter: blur(14px); } }
+@media (max-width: 760px) { .avatar-trigger { width: 58px; height: 58px; font-size: 1.05em; }.avatar-popover { position: fixed; top: auto; right: 14px; bottom: calc(82px + env(safe-area-inset-bottom, 0px)); left: 14px; width: auto; }.avatar-preview-dialog { position: fixed; inset: auto 0 0; width: 100%; max-width: none; margin: 0; padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); border-radius: 24px 24px 0 0; } }
+@media (prefers-reduced-motion: reduce) { .avatar-camera-overlay { transition: none; } }

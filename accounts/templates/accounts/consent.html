@@ -1,7 +1,9 @@
 {% extends 'accounts/base.html' %}
-{% load portal_labels %}
+{% load static portal_labels %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/onboarding.css' %}?v=20261124-stepper">{% endblock %}
 {% block content %}
-<header class="screen-heading"><p class="eyebrow">{% label 'Hakbang 2 sa 2 • Privacy' 'Step 2 of 2 • Privacy' %}</p><h2 id="screen-title">{% label 'Ang inyong impormasyon' 'Your information' %}</h2><p>Data Privacy Act of 2012 (RA 10173)</p></header>
+{% include 'accounts/includes/onboarding_stepper.html' with current_step=2 %}
+<header class="screen-heading"><h2 id="screen-title">{% label 'Ang inyong impormasyon' 'Your information' %}</h2><p>Data Privacy Act of 2012 (RA 10173)</p></header>
 <p class="notice">{% label 'Development draft lamang. Kailangang aprubahan ng OSCA ang abiso at batayang legal bago gumamit ng tunay na datos.' 'Development draft only. OSCA must approve this notice and its legal basis before using real data.' %}</p>
 <div class="privacy-copy">
   <h3>{% label 'Ano ang gagamitin?' 'What information is used?' %}</h3>

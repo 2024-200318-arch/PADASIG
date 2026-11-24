@@ -1,0 +1,31 @@
+{% extends 'accounts/base.html' %}
+{% load static portal_labels %}
+{% block title %}{% label 'Kumpletuhin ang Profile' 'Complete Your Profile' %} · PADASIG{% endblock %}
+{% block body_class %} onboarding-page{% endblock %}
+{% block branding %}{% endblock %}
+{% block card_header %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/avatar.css' %}?v=20261124"><link rel="stylesheet" href="{% static 'accounts/onboarding.css' %}?v=20261124"><script src="{% static 'accounts/avatar.js' %}?v=20261124" defer></script>{% endblock %}
+{% block content %}
+{% include 'accounts/includes/onboarding_stepper.html' with current_step=2 %}
+<header class="onboarding-heading"><h1 id="screen-title">{% label 'Kumpletuhin ang inyong profile' 'Complete your profile' %}</h1><p>{% label 'Ilagay ang tirahang address bago buksan ang portal.' 'Add your residential address before opening the portal.' %}</p></header>
+{% if error %}<p class="onboarding-error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" enctype="multipart/form-data" class="onboarding-form" id="onboarding-form">
+  {% csrf_token %}
+  <section class="onboarding-photo" aria-labelledby="photo-title">
+    <h2 id="photo-title">{% label 'Larawan sa Profile' 'Profile Picture' %}</h2>
+    {% include 'accounts/includes/avatar.html' with avatar_mode='onboarding' %}
+    <p>{% label 'Makakatulong ang larawan upang madaling makilala ang inyong account. Hindi ito ginagamit para sa facial recognition.' 'A photo makes your account easier to recognize. It is not used for facial recognition.' %}</p>
+    <input type="hidden" name="skip_photo" value="0" data-skip-photo>
+    <button class="skip-photo" type="button" data-avatar-skip>{% label 'Laktawan muna ang larawan' 'Skip photo' %}</button>
+    <p class="skip-photo-status" data-skip-status role="status" hidden>{% label 'Maaaring magdagdag ng larawan sa Profile sa ibang pagkakataon.' 'You can add a picture later from your Profile.' %}</p>
+  </section>
+  <section class="onboarding-records" aria-labelledby="records-title"><div class="onboarding-section-head"><h2 id="records-title">{% label 'Personal na Impormasyon' 'Personal Information' %}</h2><i data-lucide="lock-keyhole" aria-hidden="true"></i></div>
+    <dl><div><dt>{% label 'Buong pangalan' 'Full name' %}</dt><dd>{{ senior.full_name }}</dd></div><div><dt>Senior Citizen ID</dt><dd>{{ senior.senior_id }}</dd></div><div><dt>{% label 'Petsa ng kapanganakan' 'Date of birth' %}</dt><dd>{{ senior.date_of_birth|date:'F j, Y'|default:'—' }}</dd></div><div><dt>{% label 'Rehistradong numero' 'Registered contact number' %}</dt><dd>{{ senior.mobile_number|default:'—' }}</dd></div></dl>
+    <p>{% label 'Ang mga talang ito ay mula sa OSCA at hindi maaaring baguhin dito.' 'These records are provided by OSCA and cannot be changed here.' %}</p>
+  </section>
+  <section class="onboarding-address" aria-labelledby="address-title"><h2 id="address-title"><i data-lucide="map-pin" aria-hidden="true"></i>{% label 'Tirahang Address' 'Residential Address' %} <span>* {% label 'Kailangan' 'Required' %}</span></h2><label class="sr-only" for="onboarding-address">{% label 'Kumpletong tirahang address' 'Complete residential address' %}</label><textarea id="onboarding-address" name="address_details" maxlength="500" rows="4" required placeholder="{% label 'Ilagay ang kumpletong tirahang address…' 'Enter your complete residential address…' %}">{{ address }}</textarea></section>
+  <button class="complete-setup" type="submit">{% label 'Kumpletuhin ang Setup' 'Complete Setup' %}<i data-lucide="arrow-right" aria-hidden="true"></i></button>
+</form>
+{% include 'accounts/logout.html' %}
+{% endblock %}

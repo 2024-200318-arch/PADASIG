@@ -15,7 +15,9 @@ class DashboardTests(TestCase):
         user = get_user_model().objects.create_user(username="senior_one", password="Password123!")
         self.senior = Senior.objects.create(
             user=user, senior_id="00001", full_name="Demo One",
-            must_change_password=False, consent_accepted_at=timezone.now(),
+            preferred_language="fil",
+            must_change_password=False, onboarding_completed_at=timezone.now(),
+            consent_accepted_at=timezone.now(),
         )
         other_user = get_user_model().objects.create_user(username="senior_two")
         self.other = Senior.objects.create(user=other_user, senior_id="00002", full_name="Demo Two")

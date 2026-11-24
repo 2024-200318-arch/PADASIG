@@ -1,0 +1,27 @@
+{% load portal_labels %}
+<div class="avatar-manager" data-avatar-manager data-mode="{{ avatar_mode|default:'standalone' }}" data-destination="{{ avatar_destination|default:'profile' }}">
+  <button class="avatar-trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="{% label 'Baguhin ang larawan sa profile' 'Change profile picture' %}">
+    {% if senior.profile_picture %}<img src="{% url 'accounts:profile_picture' %}" alt="{% label 'Larawan sa profile ni' 'Profile picture of' %} {{ senior.full_name }}">
+    {% else %}<span class="avatar-initials" aria-hidden="true">{{ senior.initials|default:'?' }}</span>{% endif %}
+    <span class="avatar-camera-overlay" aria-hidden="true"><i data-lucide="camera"></i></span>
+  </button>
+  <div class="avatar-popover" role="menu" hidden>
+    <button type="button" role="menuitem" data-avatar-upload><span><i data-lucide="upload" aria-hidden="true"></i></span>{% label 'Mag-upload ng Larawan' 'Upload Photo' %}</button>
+    <button type="button" role="menuitem" data-avatar-camera><span><i data-lucide="camera" aria-hidden="true"></i></span>{% label 'Kumuha ng Larawan' 'Take a Picture' %}</button>
+  </div>
+  <input class="avatar-file-input" type="file" name="profile_picture" accept="image/jpeg,image/png" data-avatar-file>
+  <dialog class="avatar-preview-dialog" aria-labelledby="avatar-preview-title">
+    <div class="avatar-preview-head"><h2 id="avatar-preview-title">{% label 'I-preview ang larawan' 'Preview picture' %}</h2><button type="button" data-avatar-cancel aria-label="{% label 'Isara' 'Close' %}"><i data-lucide="x" aria-hidden="true"></i></button></div>
+    <div class="avatar-preview-stage">
+      <img data-avatar-preview alt="{% label 'Preview ng napiling larawan' 'Preview of selected picture' %}" hidden>
+      <video data-avatar-video playsinline muted hidden></video>
+      <p data-avatar-camera-error role="alert" hidden></p>
+    </div>
+    <canvas data-avatar-canvas hidden></canvas>
+    <div class="avatar-preview-actions">
+      <button class="avatar-action secondary" type="button" data-avatar-cancel>{% label 'Kanselahin' 'Cancel' %}</button>
+      <button class="avatar-action secondary" type="button" data-avatar-capture hidden><i data-lucide="camera" aria-hidden="true"></i>{% label 'Kunan' 'Take photo' %}</button>
+      <button class="avatar-action primary" type="button" data-avatar-save disabled><i data-lucide="check" aria-hidden="true"></i>{% label 'I-save' 'Save' %}</button>
+    </div>
+  </dialog>
+</div>

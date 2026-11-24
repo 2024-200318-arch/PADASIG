@@ -10,7 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import Proxy, Senior
-from announcements.models import Announcement, AnnouncementRead, InclusionRecord
+from announcements.models import Announcement, AnnouncementRead, AnnouncementRequirementImage, InclusionRecord
 from announcements.services import parse_senior_ids, sync_inclusion_records
 from benefits.models import Benefit
 
@@ -61,6 +61,17 @@ POSTS = [
      "proxy": "Authorization letter na pirmado ng senior\nValid government ID ng proxy"},
 ]
 
+REFERENCE_IMAGES = {
+    "Senior Social Pension Payout": [
+        ("senior", "Orihinal na Senior Citizen ID", "demo-senior-id.png"),
+        ("senior", "Itim o asul na ballpen", "demo-ballpen.png"),
+        ("proxy", "Authorization letter na pirmado ng senior", "demo-authorization-letter.png"),
+    ],
+    "Local Senior Pension Schedule": [
+        ("senior", "Orihinal na Senior Citizen ID", "demo-senior-id.png"),
+    ],
+}
+
 
 class Command(BaseCommand):
     help = "Create or refresh fictional PADASIG development records without duplicates."
@@ -97,7 +108,7 @@ class Command(BaseCommand):
             "user": user, "full_name": DEMO_NAME, "date_of_birth": date(1950, 3, 12),
             "barangay": "Demo Barangay A", "benefit_category": "Demo registered senior",
             "address_details": "Demo address only", "mobile_number": "09XX-XXX-XXXX",
-            "must_change_password": True,
+            "must_change_password": True, "onboarding_completed_at": None,
         })
         if senior.user_id != user.pk:
             raise CommandError("Demo account/profile conflict; no changes committed.")
@@ -147,6 +158,18 @@ class Command(BaseCommand):
                 pdf_path = FIXTURES / "demo-qualified-seniors.pdf"
                 with pdf_path.open("rb") as source:
                     post.pdf_file.save(f"{post.pk}-demo-qualified-seniors.pdf", File(source), save=True)
+            for audience, requirement_text, filename in REFERENCE_IMAGES.get(post.title, []):
+                reference = AnnouncementRequirementImage.objects.filter(
+                    announcement=post, audience=audience, requirement_text=requirement_text,
+                ).first()
+                if reference is None:
+                    reference = AnnouncementRequirementImage(
+                        announcement=post, audience=audience, requirement_text=requirement_text,
+                    )
+                image_path = FIXTURES / "requirement-references" / filename
+                if Path(reference.image.name).name != filename:
+                    with image_path.open("rb") as source:
+                        reference.image.save(filename, File(source), save=True)
             posts.append(post)
 
         # Reset only seed-owned relationships so rerunning the command produces

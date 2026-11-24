@@ -4,7 +4,16 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from decimal import Decimal
 from django.db import models
+from pathlib import Path
+from uuid import uuid4
 from .validators import normalize_senior_id, validate_senior_id
+
+
+def profile_picture_upload_to(instance, filename):
+    suffix = Path(filename).suffix.lower()
+    if suffix not in {".jpg", ".jpeg", ".png"}:
+        suffix = ".jpg"
+    return f"profile_pictures/{instance.pk}/{uuid4().hex}{suffix}"
 
 
 class User(AbstractUser):
@@ -33,9 +42,11 @@ class Senior(models.Model):
     benefit_category = models.CharField(max_length=100, blank=True)  # Descriptive category, not an eligibility rule.
     address_details = models.TextField(blank=True)  # Senior-editable address details in a later phase.
     mobile_number = models.CharField(max_length=30, blank=True)  # Current approved contact.
-    preferred_language = models.CharField(max_length=3, choices=[("fil", "Filipino"), ("en", "English")], default="fil")  # Interface language.
+    preferred_language = models.CharField(max_length=3, choices=[("fil", "Filipino"), ("en", "English")], default="en")  # Interface language.
     text_size = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("100.00"), validators=[MinValueValidator(90), MaxValueValidator(130)])  # Portal font scale, percent.
     must_change_password = models.BooleanField(default=True)  # Future first-login/password-reset gate.
+    onboarding_completed_at = models.DateTimeField(null=True, blank=True)  # Null only while first-login profile setup is required.
+    profile_picture = models.FileField(upload_to=profile_picture_upload_to, blank=True)  # Private senior-owned photo; served only by an authenticated view.
     consent_accepted_at = models.DateTimeField(null=True, blank=True)  # Future privacy-notice acceptance time.
     date_created = models.DateTimeField(auto_now_add=True)  # Profile creation time.
 

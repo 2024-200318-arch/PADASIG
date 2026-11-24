@@ -8,11 +8,13 @@ from .models import PendingContactChange, Senior
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
 class ProfileTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username="senior-profile", password="ExamplePass123!")
+        self.user = get_user_model().objects.create_user(
+            username="senior-profile", password="ExamplePass123!", email="senior@example.test",
+        )
         self.senior = Senior.objects.create(
             user=self.user, senior_id="00003", full_name="Sample Senior",
             mobile_number="09170000000", must_change_password=False,
-            consent_accepted_at=timezone.now(),
+            onboarding_completed_at=timezone.now(), consent_accepted_at=timezone.now(),
         )
         self.client.force_login(self.user)
         session = self.client.session
@@ -29,26 +31,32 @@ class ProfileTests(TestCase):
         self.client.post("/portal/profile/", {
             "action": "address", "address_details": "Sample address",
             "full_name": "Changed", "senior_id": "99999",
+            "email": "changed@example.test", "mobile_number": "09179999999",
         })
         self.senior.refresh_from_db()
         self.assertEqual(self.senior.address_details, "Sample address")
         self.assertEqual(self.senior.full_name, "Sample Senior")
         self.assertEqual(self.senior.senior_id, "00003")
+        self.assertEqual(self.senior.mobile_number, "09170000000")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "senior@example.test")
 
-    def test_contact_change_requires_password_and_stays_pending(self):
-        self.client.post("/portal/profile/", {"action": "mobile", "mobile_number": "09179999999", "current_password": "wrong"})
-        self.assertFalse(PendingContactChange.objects.exists())
+    def test_profile_rejects_every_update_except_address(self):
         response = self.client.post("/portal/profile/", {
             "action": "mobile", "mobile_number": "09179999999", "current_password": "ExamplePass123!",
         })
-        self.assertContains(response, "Naghihintay ng pag-verify ng OSCA")
+        self.assertContains(response, "Address lamang ang maaaring baguhin dito")
         self.senior.refresh_from_db()
         self.assertEqual(self.senior.mobile_number, "09170000000")
-        self.assertEqual(PendingContactChange.objects.get().new_value, "09179999999")
-        self.client.post("/portal/profile/", {
-            "action": "mobile", "mobile_number": "09178888888", "current_password": "ExamplePass123!",
-        })
-        self.assertEqual(PendingContactChange.objects.count(), 1)
+        self.assertFalse(PendingContactChange.objects.exists())
+
+    def test_profile_has_one_address_only_edit_entry_point(self):
+        response = self.client.get("/portal/profile/")
+        self.assertContains(response, 'data-open="edit-dialog"', count=1)
+        self.assertContains(response, 'data-profile-address-form')
+        self.assertNotContains(response, 'name="mobile_number"')
+        self.assertNotContains(response, 'name="current_password"')
+        self.assertNotContains(response, "Request a change")
 
     def test_settings_return_to_profile(self):
         self.assertRedirects(self.client.post("/portal/text-size/", {

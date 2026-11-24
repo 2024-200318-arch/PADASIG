@@ -10,7 +10,7 @@ class SeniorCreationForm(forms.ModelForm):
 
     class Meta:
         model = Senior
-        exclude = ["user", "must_change_password", "consent_accepted_at"]
+        exclude = ["user", "must_change_password", "onboarding_completed_at", "profile_picture", "consent_accepted_at"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -37,4 +37,5 @@ class SeniorCreationForm(forms.ModelForm):
             username=f"senior_{senior.senior_id}", password=self.cleaned_data["initial_password"],
         )
         senior.must_change_password = True
+        senior.onboarding_completed_at = None
         senior.consent_accepted_at = None

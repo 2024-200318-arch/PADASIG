@@ -56,6 +56,7 @@ class AccountsTests(TestCase):
         senior = Senior.objects.get(senior_id="00002")
         self.assertTrue(senior.user.check_password("WelcomeSenior123!"))
         self.assertTrue(senior.must_change_password)
+        self.assertIsNone(senior.onboarding_completed_at)
         self.assertFalse(senior.user.is_staff)
 
     def test_login_available_but_pdfs_remain_private(self):

@@ -1,0 +1,54 @@
+.onboarding-page { min-height: 100dvh; background: #edf5fd; color: #172b4d; }
+.onboarding-page .auth-layout { display: block; width: min(1000px, 100%); min-height: 100dvh; padding: clamp(18px, 4vw, 48px); }
+.onboarding-page .auth-card { width: 100%; padding: clamp(20px, 4vw, 38px); border: 1px solid #c5d7eb; border-radius: 20px; background: #fff; box-shadow: 0 18px 52px rgba(16, 43, 88, .14); }
+.onboarding-stepper { width: 100%; margin: 0 0 28px; padding: 0 0 28px; border-bottom: 1px solid #d7e3f0; }
+.onboarding-stepper ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.onboarding-stepper li { position: relative; display: grid; grid-template-rows: 48px auto auto; justify-items: center; gap: 7px; min-width: 0; padding-inline: 8px; text-align: center; color: #62748d; }
+.onboarding-stepper li:not(:last-child)::after { content: ''; position: absolute; z-index: 0; top: 22px; left: calc(50% + 34px); width: calc(100% - 68px); height: 4px; border-radius: 4px; background: #d7e2ef; }
+.onboarding-stepper li.is-complete::after { background: #123b82; }
+.onboarding-stepper .step-marker { position: relative; z-index: 1; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #e4edf8; color: #123b82; font-weight: 800; line-height: 1; }
+.onboarding-stepper .step-marker svg { width: 26px; height: 26px; stroke-width: 3; }
+.onboarding-stepper :is(.is-complete, .is-current) .step-marker { background: #123b82; color: #fff; }
+.onboarding-stepper :is(.is-complete, .is-current) strong { color: #123b82; }
+.onboarding-stepper strong { align-self: start; font-size: .9em; line-height: 1.25; overflow-wrap: anywhere; }
+.onboarding-stepper small { color: #62748d; font-size: .75em; line-height: 1.25; }
+.onboarding-stepper .is-current small { color: #123b82; }
+.onboarding-heading { max-width: 70ch; margin: 30px auto 18px; text-align: center; }
+.onboarding-heading h1 { margin-bottom: 8px; font-size: clamp(1.65rem, 5vw, 2.25rem); }
+.onboarding-heading p { margin: 0; color: #405878; }
+.onboarding-error { padding: 14px 16px; border: 1px solid #c65b5b; border-radius: 12px; background: #fff2f2; color: #842a2a; }
+.onboarding-form { display: grid; gap: 0; }
+.onboarding-form > section { padding: 28px 0; border-bottom: 1px solid #d7e3f0; }
+.onboarding-form h2 { margin: 0 0 16px; font-size: 1.2em; }
+.onboarding-photo { display: grid; justify-items: center; text-align: center; }
+.onboarding-photo .avatar-trigger { width: clamp(110px, 18vw, 150px); height: clamp(110px, 18vw, 150px); font-size: 1.8em; }
+.onboarding-photo > p { max-width: 60ch; margin: 14px 0 0; color: #405878; }
+.skip-photo { min-height: 48px; margin-top: 8px; padding: 8px 14px; border: 0; background: transparent; color: #123b82; font: inherit; font-weight: 750; text-decoration: underline; text-underline-offset: 4px; }
+.skip-photo-status { font-weight: 700; color: #1b5e20 !important; }
+.onboarding-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.onboarding-section-head svg { color: #526984; }
+.onboarding-records dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.onboarding-records dl div { min-width: 0; min-height: 94px; padding: 16px; border: 1px solid #c5d7eb; border-radius: 14px; background: #f7faff; }
+.onboarding-records dt { color: #526984; font-size: .87em; }
+.onboarding-records dd { margin: 7px 0 0; font-weight: 800; overflow-wrap: anywhere; }
+.onboarding-records > p { margin: 14px 0 0; color: #405878; font-size: .9em; }
+.onboarding-address h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.onboarding-address h2 span { color: #a12f2f; font-size: .75em; }
+.onboarding-address textarea { width: 100%; min-height: 130px; resize: vertical; padding: 14px 16px; border: 1px solid #8fa8c7; border-radius: 14px; background: #fff; color: #172b4d; font: inherit; }
+.onboarding-address textarea:focus-visible, .skip-photo:focus-visible, .complete-setup:focus-visible { outline: 3px solid #1565c0; outline-offset: 3px; }
+.complete-setup { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 58px; margin-top: 24px; padding: 12px 18px; border: 1px solid #123b82; border-radius: 14px; background: #123b82; color: #fff; font: inherit; font-weight: 800; }
+.onboarding-page .logout-form { margin-top: 18px; }
+.onboarding-page.portal-dark { background: #182336; color: #eef4ff; }
+.onboarding-page.portal-dark .auth-card { background: #24354d; border-color: #506481; }
+.onboarding-page.portal-dark :is(.onboarding-heading p, .onboarding-records > p) { color: #d7e4f6; }
+.onboarding-page.portal-dark .onboarding-stepper { border-color: #506481; }
+.onboarding-page.portal-dark .onboarding-stepper li:not(:last-child)::after { background: #506481; }
+.onboarding-page.portal-dark .onboarding-stepper li.is-complete::after { background: #78a9ed; }
+.onboarding-page.portal-dark .onboarding-stepper :is(.is-complete, .is-current) strong,
+.onboarding-page.portal-dark .onboarding-stepper .is-current small { color: #eef4ff; }
+.onboarding-page.portal-dark .onboarding-stepper small { color: #d7e4f6; }
+.onboarding-page.portal-dark .onboarding-records dl div { background: #1d314c; border-color: #506481; }
+.onboarding-page.portal-dark .onboarding-records dt { color: #d7e4f6; }
+.onboarding-page.portal-dark .onboarding-address textarea { background: #1d314c; color: #eef4ff; border-color: #7897c4; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+@media (max-width: 620px) { .onboarding-page .auth-layout { padding: 0; }.onboarding-page .auth-card { min-height: 100dvh; border: 0; border-radius: 0; box-shadow: none; }.onboarding-stepper { margin-bottom: 22px; padding-bottom: 22px; }.onboarding-stepper li { grid-template-rows: 42px auto auto; gap: 6px; padding-inline: 3px; }.onboarding-stepper .step-marker { width: 42px; height: 42px; }.onboarding-stepper li:not(:last-child)::after { top: 19px; left: calc(50% + 27px); width: calc(100% - 54px); height: 3px; }.onboarding-stepper strong { font-size: .72em; }.onboarding-stepper small { font-size: .64em; }.onboarding-records dl { grid-template-columns: 1fr; }.onboarding-form > section { padding: 22px 0; } }
