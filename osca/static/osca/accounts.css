@@ -1,0 +1,12 @@
+.account-workspace{max-width:1200px;margin:0 auto;padding:clamp(1rem,3vw,2rem)}
+.account-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--line);padding:1.25rem 0;gap:1rem}
+.account-summary dd{font-size:1.6rem;margin:0;color:var(--navy);font-variant-numeric:tabular-nums}
+.account-tabs{display:flex;flex-wrap:wrap;gap:.5rem;border-bottom:1px solid var(--line);margin:1.5rem 0}
+.account-tabs a{padding:.8rem 1rem}.account-tabs [aria-current=page]{background:#e0f2fe;color:var(--action);font-weight:700;border-radius:.5rem .5rem 0 0}
+.record-facts>div,#registration-summary>div{border:1px solid var(--line);border-radius:.65rem;padding:1rem;min-width:0}
+.record-facts dd{margin:.5rem 0 0}.activity-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+[data-registration-step]{margin:1.5rem 0}[data-registration-step]>h2{margin-top:1.5rem}
+.account-workspace .errorlist{color:#a32121}.account-workspace th,.account-workspace td{overflow-wrap:anywhere}
+.account-workspace .table-scroll{margin-top:1.5rem}#temporary-password{max-width:35rem;font-size:1.2rem;letter-spacing:.03em}
+.record-page-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:1.5rem}.record-page-heading h1{margin-bottom:.45rem}.record-detail-heading{margin-top:1rem}.record-search .search-field{min-width:min(100%,22rem)}.search-actions{display:flex;gap:.65rem;flex-wrap:wrap}.record-title-link{display:inline-flex;align-items:baseline;gap:.5rem}.record-title-link span{color:var(--muted);font-size:.78rem;font-weight:600;white-space:nowrap}.numeric-cell{font-variant-numeric:tabular-nums;text-align:left}.record-status{display:inline-block;padding:.3rem .6rem;border-radius:30px;background:#e0f4e7;color:#166534;font-size:.75rem;font-weight:700}.record-back{display:inline-flex;min-height:44px;align-items:center;font-weight:600}
+@media(max-width:760px){.account-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.activity-filters{grid-template-columns:1fr}.account-tabs a{padding:.75rem .5rem}.section-heading{flex-wrap:wrap}}

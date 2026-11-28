@@ -15,6 +15,7 @@ from .models import (
     AnnouncementRequirementImage,
     InclusionRecord,
 )
+from .sms import copy_sms_batch, refresh_sms_recipients
 
 
 SENIOR_ID_RE = re.compile(r"^\d{5}$")
@@ -42,7 +43,11 @@ class BeneficiaryCSVValidationError(ValidationError):
         writer = csv.writer(output)
         writer.writerow(["row", "senior_id", "validation_error"])
         for issue in self.issues:
-            writer.writerow([issue.row, issue.senior_id, issue.issue])
+            # Validation reports may contain rejected, untrusted spreadsheet formulas.
+            senior_id = issue.senior_id
+            if senior_id.lstrip().startswith(('=', '+', '-', '@', '\t', '\r', '\n')):
+                senior_id = "'" + senior_id
+            writer.writerow([issue.row, senior_id, issue.issue])
         return output.getvalue()
 
 
@@ -195,6 +200,8 @@ def _copy_revision_fields(source, actor):
 def create_announcement_revision(source, actor):
     _require_permission(actor, "create_announcement_revision")
     source = Announcement.objects.select_for_update().get(pk=source.pk)
+    if source.removed_at:
+        raise ValidationError("A removed announcement cannot be revised.")
     if source.workflow_state != Announcement.WorkflowState.PUBLISHED:
         raise ValidationError("Only a published announcement can start a revision.")
     existing = source.revisions.filter(
@@ -212,6 +219,7 @@ def create_announcement_revision(source, actor):
             requirement_text=reference.requirement_text,
             image=reference.image.name,
         )
+    copy_sms_batch(source, revision, actor, publication_summary(revision)["senior_ids"])
     AnnouncementAuditLog.objects.create(
         announcement=revision, actor=actor, action="revision_created",
         revision_number=revision.revision_number,
@@ -223,13 +231,25 @@ def create_announcement_revision(source, actor):
 def publication_summary(announcement):
     senior_ids = []
     validation_error = None
+    validation_errors = []
     if announcement.list_file:
         try:
             with announcement.list_file.open("rb") as source:
                 senior_ids = validate_beneficiary_csv(source)
         except BeneficiaryCSVValidationError as error:
             validation_error = error
+        except OSError:
+            validation_errors.append("The saved beneficiary file is unavailable. Upload it again before publication.")
+    if not announcement.title.strip():
+        validation_errors.append("An announcement title is required.")
+    if not announcement.body.strip():
+        validation_errors.append("Announcement content is required before publication.")
+    try:
+        announcement.full_clean()
+    except ValidationError as error:
+        validation_errors.extend(error.messages)
     return {
+        "validation_errors": validation_errors,
         "beneficiary_count": len(senior_ids),
         "senior_ids": senior_ids,
         "validation_error": validation_error,
@@ -253,6 +273,8 @@ def publish_announcement(announcement, actor):
     summary = publication_summary(announcement)
     if summary["validation_error"]:
         raise summary["validation_error"]
+    if summary["validation_errors"]:
+        raise ValidationError(summary["validation_errors"])
     if announcement.list_file and (
         announcement.post_type != "main" or not announcement.benefit_id
     ):
@@ -261,13 +283,19 @@ def publish_announcement(announcement, actor):
         )
     if announcement.show_list_to_seniors and not announcement.pdf_file:
         raise ValidationError("A redacted PDF is required before it can be shown to seniors.")
+    # Refresh the simulation snapshot from current approved contact records.
+    # This never creates a dispatch row and never contacts an external provider.
+    refresh_sms_recipients(announcement, summary["senior_ids"])
 
     previous = None
     if announcement.revision_of_id:
         previous = Announcement.objects.select_for_update().get(
             pk=announcement.revision_of_id
         )
-        if previous.workflow_state != Announcement.WorkflowState.PUBLISHED:
+        if (
+            previous.workflow_state != Announcement.WorkflowState.PUBLISHED
+            or previous.removed_at
+        ):
             raise ValidationError(
                 "This revision is stale because its previous version is no longer published."
             )
@@ -309,6 +337,8 @@ def publish_announcement(announcement, actor):
 def archive_announcement(announcement, actor):
     _require_permission(actor, "archive_announcement")
     announcement = Announcement.objects.select_for_update().get(pk=announcement.pk)
+    if announcement.removed_at:
+        raise ValidationError("A removed announcement cannot be archived.")
     if announcement.workflow_state != Announcement.WorkflowState.PUBLISHED:
         raise ValidationError("Only a published announcement can be archived.")
     announcement.workflow_state = Announcement.WorkflowState.ARCHIVED
@@ -325,10 +355,37 @@ def archive_announcement(announcement, actor):
 
 
 @transaction.atomic
+def remove_announcement(announcement, actor):
+    """Soft-remove one announcement version while preserving all related history."""
+    _require_permission(actor, "remove_announcement")
+    announcement = Announcement.objects.select_for_update().get(pk=announcement.pk)
+    if announcement.removed_at:
+        raise ValidationError("This announcement has already been removed.")
+
+    removed_at = timezone.now()
+    announcement.removed_at = removed_at
+    announcement.removed_by = actor
+    announcement.save(update_fields=["removed_at", "removed_by", "updated_at"])
+    AnnouncementAuditLog.objects.create(
+        announcement=announcement,
+        actor=actor,
+        action="removed",
+        revision_number=announcement.revision_number,
+        metadata={
+            "workflow_state": announcement.workflow_state,
+            "removed_at": removed_at.isoformat(),
+        },
+    )
+    return announcement
+
+
+@transaction.atomic
 def record_sms_dispatch(announcement, actor):
     """Record the one permitted SMS dispatch; actual SMS delivery is out of scope."""
     _require_permission(actor, "send_announcement_sms")
     announcement = Announcement.objects.select_for_update().get(pk=announcement.pk)
+    if announcement.removed_at:
+        raise ValidationError("SMS dispatch cannot be recorded for a removed announcement.")
     if announcement.workflow_state != Announcement.WorkflowState.PUBLISHED:
         raise ValidationError("SMS dispatch can only be recorded for a published announcement.")
     try:

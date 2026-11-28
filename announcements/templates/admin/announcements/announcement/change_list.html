@@ -1,0 +1,29 @@
+{% extends "admin/change_list.html" %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'announcements/workspace.css' %}">{% endblock %}
+{% block extrahead %}{{ block.super }}<script src="{% static 'announcements/workspace.js' %}" defer></script>{% endblock %}
+{% block bodyclass %}{{ block.super }} osca-workspace{% endblock %}
+{% block content_title %}{% endblock %}
+{% block branding %}<a href="{% url 'admin:index' %}"><img class="osca-logo" src="{% static 'accounts/images/padasig.png' %}" alt="PADASIG"></a>{% endblock %}
+{% block content %}
+<div class="osca-layout">
+ <div class="osca-center">
+  <header class="osca-welcome"><h1>Welcome back, {{ user.get_short_name|default:user.get_username }}!</h1><p>Keep senior Pasigueños informed.</p><details class="osca-settings"><summary aria-label="Account settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8l3 3M5 19l3-3M16 8l3-3"/></svg></summary><a href="{% url 'admin:password_change' %}">Change password</a><a href="{% url 'admin:index' %}">Admin home</a></details></header>
+  <section class="osca-management"><header class="osca-title"><h2>Announcements</h2>{% if has_add_permission %}<a class="button" href="{% url 'admin:announcements_announcement_add' %}">Create Post</a>{% endif %}</header>
+  <label class="osca-sort">Sort by <select data-sort><option value="-1">Newest first</option><option value="1">Oldest first</option><option value="0">Title A–Z</option></select></label>
+  {{ block.super }}</section>
+ </div>
+ <aside class="osca-analytics" aria-label="Announcement analytics">
+  <div class="osca-totals"><section><span>Total Posts</span><strong>{{ total_posts }}</strong></section><section><span>Registered Seniors</span><strong>{{ registered_seniors }}</strong></section></div>
+  <section class="osca-insights"><h2>Insights</h2><label for="insight-post">Announcement</label><select id="insight-post" data-insight><option value="">Latest published announcement</option>{% for post in insight_posts %}<option value="{{ post.pk }}" {% if selected_post.pk == post.pk %}selected{% endif %}>{{ post.title }} — {{ post.get_workflow_state_display }}</option>{% endfor %}</select>
+   {% if not selected_post %}<p>No published announcement yet.</p>{% endif %}
+   <svg class="osca-rings" viewBox="0 0 220 220" aria-hidden="true">
+    {% for metric in insight_metrics %}<circle cx="110" cy="110" r="{{ metric.radius }}" fill="none" stroke="var(--ring-track)" stroke-width="15"/><circle class="osca-ring" cx="110" cy="110" r="{{ metric.radius }}" fill="none" stroke="{{ metric.color }}" stroke-width="15" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" data-percent="{{ metric.percent }}" transform="rotate(-90 110 110)"/>{% endfor %}
+   </svg>
+   {% for metric in insight_metrics %}<div class="osca-metric"><strong style="--metric-color:{{ metric.color }}">{{ metric.label }}</strong>{% if metric.value != None %}<b>{{ metric.percent }}%</b><small>{{ metric.value }} / {{ metric.total }} registered seniors</small>{% else %}<b>Unavailable</b><small>Delivery results and intended recipient counts are not recorded yet.</small>{% endif %}</div>{% endfor %}
+  </section>
+ </aside>
+</div>
+{% endblock %}
+{% block object-tools %}{% endblock %}
+{% block filters %}{% endblock %}

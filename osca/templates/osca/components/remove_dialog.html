@@ -1,0 +1,16 @@
+<dialog id="remove-announcement-dialog" class="remove-dialog" aria-labelledby="remove-dialog-title">
+  <div class="remove-dialog-icon">{% include 'osca/components/icon.html' with name='trash' %}</div>
+  <h2 id="remove-dialog-title">Remove announcement?</h2>
+  <p id="remove-dialog-count">Are you sure you want to remove this announcement?</p>
+  <ul id="remove-dialog-list" class="remove-dialog-list" aria-label="Announcements selected for removal"></ul>
+  <p id="remove-dialog-message" class="muted"></p>
+  <div class="dialog-actions dialog-actions-end">
+    <form method="dialog"><button class="button secondary" type="submit">Cancel</button></form>
+    <form method="post" id="remove-announcement-form">
+      {% csrf_token %}
+      <input type="hidden" name="version" id="remove-announcement-version">
+      <input type="hidden" name="confirm" value="yes">
+      <button class="button danger" id="remove-dialog-submit" type="submit">Remove Post</button>
+    </form>
+  </div>
+</dialog>

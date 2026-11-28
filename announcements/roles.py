@@ -24,7 +24,7 @@ PUBLISHER_EXTRA = {
 
 
 def ensure_osca_groups():
-    """Idempotently create the three approved OSCA administration roles."""
+    """Legacy permission fixture retained for compatibility; production setup uses accounts.administration."""
     for app_label in ("accounts", "benefits", "announcements"):
         create_permissions(apps.get_app_config(app_label), verbosity=0)
 

@@ -1,0 +1,37 @@
+from django.urls import path
+from . import views, announcement_views as posts, account_views as records
+
+app_name = "osca"
+urlpatterns = [
+    path('seniors/', records.SeniorListView.as_view(), name='seniors'),
+    path('seniors/new/', records.SeniorCreateView.as_view(), name='senior_create'),
+    path('seniors/<int:pk>/', records.SeniorDetailView.as_view(), name='senior_detail'),
+    path('seniors/<int:pk>/edit/', records.SeniorEditView.as_view(), name='senior_edit'),
+    path('accounts/<str:kind>/<int:pk>/<str:action>/', records.AccountActionView.as_view(), name='account_action'),
+    path('administrators/', records.StaffView.as_view(), name='staff'),
+    path('administrators/new/', records.StaffCreateView.as_view(), name='staff_create'),
+    path('activity/', records.ActivityView.as_view(), name='activity'),
+    path('audit/', records.AdministrativeHistoryRedirect.as_view(), name='administrative_history'),
+    path('records/<str:kind>/', records.RecordsView.as_view(), name='records'),
+    path('records/<str:kind>/<int:announcement_id>/', records.RecordDetailView.as_view(), name='record_detail'),
+    path("announcements/", posts.AnnouncementListView.as_view(), name="announcements"),
+    path("announcements/new/", posts.WizardView.as_view(), name="announcement_create"),
+    path("announcements/new/save/", posts.SaveDraftView.as_view(), name="announcement_create_save"),
+    path("announcements/<int:pk>/edit/", posts.WizardView.as_view(), name="announcement_edit"),
+    path("announcements/<int:pk>/save/", posts.SaveDraftView.as_view(), name="announcement_save"),
+    path("announcements/<int:pk>/sms-recipients/", posts.SMSRecipientListView.as_view(), name="announcement_sms_recipients"),
+    path("announcements/<int:pk>/", posts.AnnouncementDetailView.as_view(), name="announcement_detail"),
+    path("announcements/<int:pk>/publish/", posts.PublishView.as_view(), name="announcement_publish"),
+    path("announcements/<int:pk>/revision/", posts.RevisionView.as_view(), name="announcement_revision"),
+    path("announcements/<int:pk>/archive/", posts.ArchiveView.as_view(), name="announcement_archive"),
+    path("announcements/remove/", posts.BulkRemoveView.as_view(), name="announcement_remove_bulk"),
+    path("announcements/<int:pk>/remove/", posts.RemoveView.as_view(), name="announcement_remove"),
+    path("announcements/<int:pk>/files/<str:field>/", posts.AnnouncementFileView.as_view(), name="announcement_file"),
+    path("announcements/<int:pk>/references/<int:reference_id>/", posts.AnnouncementFileView.as_view(), name="requirement_file"),
+    path("announcements/validation-report/<str:token>/", posts.ValidationReportView.as_view(), name="validation_report"),
+    path("", views.PortalRootView.as_view(), name="dashboard"),
+    path("login/", views.StaffLoginView.as_view(), name="login"),
+    path("logout/", views.StaffLogoutView.as_view(), name="logout"),
+    path("password/", views.StaffPasswordView.as_view(), name="password"),
+    path("password/done/", views.StaffPasswordDoneView.as_view(), name="password_done"),
+]

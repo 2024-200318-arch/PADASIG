@@ -1,0 +1,1 @@
+{% extends 'osca/account_base.html' %}{% block account_content %}<h1>Action could not be completed</h1><p class="notice error" role="alert">{{ error }}</p><a class="button secondary" href="{% url 'osca:seniors' %}">Senior Accounts</a><a class="button secondary" href="{% url 'osca:staff' %}">Administrator Accounts</a>{% endblock %}

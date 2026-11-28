@@ -186,3 +186,62 @@ For future model edits, run `python manage.py makemigrations` and then `python m
 Step 2 now includes Django login and first-time setup, the dashboard, Profile/Settings, senior announcements, and the requirements page. Staff publishing/upload workflows, contact approval, and production deployment remain future work. No real senior data should be entered yet. The privacy notice is a development draft, not a claim of legal compliance.
 
 After a successful returning-senior login, `/login/loading/` displays a one-time 1.5-second logo animation, then opens `/portal/`. A first-time senior still completes password setup and privacy acceptance before seeing it. Wrong passwords never show it. Adjust `FILL_MS`, `HOLD_MS`, and `FADE_MS` at the top of `accounts/static/accounts/portal.js`; the script passes these durations to the CSS animation. Reduced-motion mode uses a shorter fade instead of a moving wave. The static prototype `index.html` is unchanged because it has no authenticated login.
+
+## OSCA Portal foundation (November 2026)
+
+- Staff sign in at `/osca/login/` with their existing Django username and password; the read-only dashboard is `/osca/`.
+- Access now requires an active staff account in **Administrator**, or an active staff superuser. The Announcements workspace is the OSCA landing page, and its data and actions additionally respect existing model permissions. Group membership is checked on every request.
+- Phase 3 consolidates legacy staff memberships before restricting Django Admin to authorized Administrators. Apply the Phase 3 migrations before starting the updated server.
+- The dashboard shows real announcement records, search, sorting, pagination, post/senior totals, and available selected-announcement read/inclusion summaries. Read and inclusion percentages use registered seniors as the denominator. SMS delivery is **Unavailable** because successful delivery and intended-recipient counts are not yet recorded. Restricted metrics are not exposed.
+- Announcement creation/editing opens the custom six-step wizard. Future account/record modules are visibly marked with their planned phase; existing publishing and eligibility rules are reused.
+- `osca/access.py` centralizes portal membership checks; `osca/forms.py` reuses the staff authentication backend and shared database login throttling in `accounts/security.py`. Password changes use Django's built-in validation and session update. Logout requires POST and CSRF protection.
+- `announcements/reporting.py` supplies shared read-only analytics for both administrative interfaces. `osca/templates/osca/components/` contains reusable icons, account settings, and insights. Styling is isolated in `osca/static/osca/portal.css` (Sky Blue `#0EA5E9`, accessible actions `#0369A1`, navy `#123B82`). No new dependencies or schema changes are needed.
+- Senior and staff routes are separate but use the same Django session. Signing out ends that browser's shared session; use separate browser profiles when testing senior and staff accounts simultaneously.
+
+Validation: run `python manage.py check` and `python manage.py test`. Phase 1 adds tests for approved roles, denied roles, inactive accounts, CSRF, throttling, safe redirects, permission removal, read-only behavior, password changes, existing Admin access, real summaries, and empty states. Development verification completed 91 tests using temporary SQLite settings: 90 passed and one PostgreSQL-specific trigger test was skipped. PostgreSQL migration-history verification was unavailable from the sandbox; `makemigrations --check --dry-run` found no model changes. Desktop and 390px mobile screenshots are in `previews/osca/`.
+
+### Phase 2 — Announcement management
+
+- `/osca/announcements/` lists actual records; `/osca/announcements/new/` opens the six-step wizard. Drafts resume at `/osca/announcements/<id>/edit/`; published/archived records open their review and history page.
+- The Phase 2 two-role access decision has been superseded by the single Administrator role in Phase 3; announcement model permissions and shared services remain in use.
+- Title-only drafts can be saved with a default publication date. Next from step 1 and final validation require announcement content. Publishing independently revalidates the entire saved announcement and beneficiary CSV.
+- Dirty forms save every 30 seconds and between steps. The save indicator reflects server acknowledgement. Internal navigation and Cancel offer Save Draft and Exit / Discard Changes / Continue Editing; refresh/close use the browser warning. Discard affects changes since the last successful save, not previous autosaves.
+- Posters and per-requirement reference images accept PNG/JPG/WebP up to 5 MB, beneficiary CSV up to 2 MB, and redacted PDF up to 10 MB. Upload controls support browse/drop, previews, replacement/removal, progress and errors. All files are stored privately; authenticated model permissions protect download routes. Reference images continue using existing senior Documents data.
+- Draft saves use explicit field allowlists, atomic writes, version conflicts, signed retry-protected creation, file cleanup on rollback, and audit events. They never alter inclusion records, publish, or dispatch SMS. New revisions share existing files until replaced; historical files are retained.
+- Step 5 prepares an optional SMS batch in **Simulation Mode** from validated beneficiary records. It snapshots Senior IDs, names and approved contact numbers, identifies missing, invalid and duplicate numbers, estimates GSM-7/Unicode segments, and supports search and pagination. It never contacts a provider and never creates successful-delivery records or changes SMS analytics.
+- Final review in Step 6 includes content, schedule, requirements, attachments, validated beneficiary count and the SMS simulation summary. Publishing requires a signed review bound to the actor and exact saved version, plus explicit confirmation. Existing shared publishing/revision/archive services preserve the current published version until replacement and prevent duplicate publishing.
+- No new dependency was added. Migration `announcements.0010_sms_simulation_batch` stores private simulation batches separately from real dispatch records. Full verification using isolated SQLite: 142 passed / 1 PostgreSQL-specific test skipped (143 total). Django system checks, JavaScript syntax, diff checks and migration-state generation pass. The sandbox could not connect to the local PostgreSQL service to verify applied migration history.
+
+Phase 3 implementation and live verification follow below.
+
+
+## Phase 3 — Senior records and Administrator accounts (November 2026)
+
+The custom portal uses one **Administrator** role (active staff membership or staff superuser). Legacy OSCA Editor, OSCA Publisher and System Administrator memberships are consolidated without changing record ownership. Additional individual administrators can be created later; no shared password is required. Django Admin also requires Administrator authorization and completed staff password setup. Its group and audit screens are read-only; permanent account deletion is disabled in the supported interfaces.
+
+Routes:
+- `/osca/seniors/`: totals, status filters, search, pagination and account details.
+- `/osca/seniors/new/`: five-step registration with field validation, preserved entries, confirmation and unsaved-change protection. Credentials are generated only on successful creation and displayed once in the response.
+- `/osca/seniors/<id>/`: overview, inclusion records, reads and complete activity history. Editing preserves the immutable Senior ID and uses explicit field allowlists.
+- `/osca/administrators/`: individual Administrator accounts, confirmation before authorization/status/reset actions, last-active-administrator protection.
+- `/osca/activity/`: read-only activity grouped by senior, filterable by ID/name, exact senior, action and date range. Counts reflect matching activities; opening a senior shows their complete history.
+- `/osca/audit/`: legacy bookmark redirected to Activity Logs; administrative audit records remain available to backend maintenance and Django Admin.
+- `/osca/records/inclusions/` and `/osca/records/reads/`: read-only announcement summaries with title search, unique counts, revision-specific detail pages, senior search and server-side pagination.
+
+Account states derive from existing fields: disabled users are Inactive; enabled seniors with incomplete onboarding are Pending setup; enabled seniors with completed onboarding are Active. Password reset does not erase completed onboarding. Deactivation removes existing database sessions, retains records and blocks authentication; reactivation does not revive those sessions. Generated passwords are stored only as Django password hashes, never in sessions/audit metadata. New or reset staff accounts must change their password before entering either administrative interface.
+
+### Apply the update locally
+
+From the backend project directory, with PostgreSQL running:
+
+```sh
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py setup_osca_roles
+.venv/bin/python manage.py runserver 127.0.0.1:8002
+```
+
+Migrations `accounts.0006` and `accounts.0007` add the staff password-change flag and administrative audit table, then consolidate legacy staff memberships. They do not delete accounts, announcements or historical records. Post-migration setup refreshes the single Administrator permission group. The existing first-time senior setup remains unchanged.
+
+Verification: 133 tests ran using isolated SQLite: 132 passed and the PostgreSQL trigger test was skipped. Django system checks and JavaScript syntax checks pass; `makemigrations --check --dry-run` reports no unrecorded model changes. The migration's membership conversion is tested for idempotency and preserved authorship. The developer confirmed the earlier Phase 3 migrations were applied to the local PostgreSQL database; apply `announcements.0008_announcement_removal` and `announcements.0009_grant_remove_announcement` before using announcement removal. Authenticated live-browser checks verified the Senior Accounts workflow plus announcement-grouped inclusion/read summaries, revision-specific detail tables, search and restored list state. The record tables use contained horizontal scrolling at a 390px viewport, no browser console errors were reported, and the earlier fictional registration was discarded before submission. PostgreSQL row-lock concurrency remains unverified from the sandbox because direct database access is blocked. No existing account records were changed during live verification.
+
+Announcement removal is permission-gated and version-checked. Published and archived posts are soft-removed from senior-facing queries and current OSCA counts while inclusion records, unique reads, revisions and announcement audit logs remain attached. An unpublished draft can be permanently deleted only when it has no inclusion, read, revision, notification or audit dependencies. The table Actions menu and announcement detail page share one title-specific confirmation dialog.

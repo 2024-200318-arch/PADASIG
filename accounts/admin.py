@@ -2,11 +2,40 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.db import transaction
 from .forms import SeniorCreationForm
-from .models import User, Senior, Proxy, PendingContactChange, CorrectionRequest, ChangeLog
+from .models import User, Senior, Proxy, PendingContactChange, CorrectionRequest, ChangeLog, AdministrativeAudit
+from .administration import audit, lock_administrators, protect_last_administrator, change_status
+from django.contrib.auth.forms import UserChangeForm
+from django.contrib.auth.models import Group
+
+class ProtectedUserForm(UserChangeForm):
+    def clean(self):
+        data = super().clean()
+        if self.instance.pk and not data.get("is_active", True):
+            with transaction.atomic():
+                lock_administrators()
+                protect_last_administrator(self.instance)
+        return data
+
 
 
 @admin.register(User)
 class StaffUserAdmin(UserAdmin):
+    form = ProtectedUserForm
+    readonly_fields = ['is_staff','is_superuser','groups','user_permissions']
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        with transaction.atomic():
+            lock_administrators()
+            if change:
+                previous = User.objects.get(pk=obj.pk)
+                if previous.is_active != obj.is_active:
+                    change_status(request.user, previous, obj.is_active)
+            super().save_model(request,obj,form,change)
+            audit(request.user,obj,'account_updated' if change else 'account_created', [f for f in form.changed_data if f != 'password'])
+
     list_display = ["username", "is_staff", "is_active", "last_login"]
     search_fields = ["username", "senior__senior_id", "senior__full_name"]
 
@@ -20,7 +49,10 @@ class StaffUserAdmin(UserAdmin):
                 senior = Senior.objects.filter(user=user).first()
                 if senior and user.password != previous_hash:
                     Senior.objects.filter(pk=senior.pk).update(must_change_password=True)
-                    ChangeLog.objects.create(senior=senior, action="staff_password_reset", details={"staff_id": request.user.pk})
+                    audit(request.user,user,"staff_password_reset")
+                elif user.password != previous_hash:
+                    User.objects.filter(pk=user.pk).update(must_change_staff_password=True)
+                    audit(request.user,user,"staff_password_reset")
             return response
 
 
@@ -40,6 +72,10 @@ class SeniorAdmin(admin.ModelAdmin):
         if not change:
             form.create_user(obj)
         super().save_model(request, obj, form, change)
+        audit(request.user,obj.user,"profile_updated" if change else "account_created",[f for f in form.changed_data if f != "initial_password"])
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Proxy)
@@ -78,3 +114,17 @@ class CorrectionAdmin(ReadOnlyAdmin):
 class ChangeLogAdmin(ReadOnlyAdmin):
     list_display = ["senior", "action", "created_at"]
     search_fields = ["senior__senior_id", "action"]
+
+
+@admin.register(AdministrativeAudit)
+class AdministrativeAuditAdmin(ReadOnlyAdmin):
+    list_display = ['actor','target','action','created_at']
+    search_fields = ['actor__username','target__username','action']
+
+# The one administrative role is managed by services, never by editing its group.
+if admin.site.is_registered(Group):
+    admin.site.unregister(Group)
+
+@admin.register(Group)
+class AdministrativeGroupAdmin(ReadOnlyAdmin):
+    list_display = ['name']

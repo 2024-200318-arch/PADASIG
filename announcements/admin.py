@@ -7,6 +7,7 @@ from django.urls import path, reverse
 from django.utils.html import format_html
 
 from accounts.admin import ReadOnlyAdmin
+from .reporting import announcement_insights
 from .forms import AnnouncementAdminForm, REPORT_SESSION_KEY, store_validation_report
 from .models import (
     Announcement,
@@ -49,13 +50,14 @@ class AnnouncementRequirementImageInline(admin.TabularInline):
 
 @admin.register(Announcement)
 class AnnouncementAdmin(admin.ModelAdmin):
+    change_list_template = "admin/announcements/announcement/change_list.html"
+    ordering = ["-publish_date", "-pk"]
     form = AnnouncementAdminForm
     change_form_template = "admin/announcements/announcement/change_form.html"
     list_display = [
-        "title", "benefit", "revision_label", "workflow_badge",
-        "publish_date", "payout_date", "beneficiary_total", "updated_at",
+        "title", "post_date", "program_name", "beneficiary_total", "workflow_badge",
     ]
-    list_filter = ["workflow_state", "benefit", "post_type", "publish_date"]
+    list_filter = []
     search_fields = ["title", "body", "benefit__name"]
     readonly_fields = [
         "created_by", "updated_at", "workflow_state", "revision_of",
@@ -91,6 +93,26 @@ class AnnouncementAdmin(admin.ModelAdmin):
 
     class Media:
         css = {"all": ("announcements/admin.css",)}
+
+    @admin.display(description="Date", ordering="publish_date")
+    def post_date(self, obj):
+        return obj.publish_date
+
+    @admin.display(description="Benefits", ordering="benefit__name")
+    def program_name(self, obj):
+        return obj.benefit or "General announcement"
+
+    def changelist_view(self, request, extra_context=None):
+        if not self.has_view_or_change_permission(request):
+            raise PermissionDenied
+        selected_id = request.GET.get("insight")
+        request.GET = request.GET.copy()
+        request.GET.pop("insight", None)
+        context = {
+            **(extra_context or {}),
+            **announcement_insights(self.get_queryset(request), selected_id),
+        }
+        return super().changelist_view(request, extra_context=context)
 
     def get_urls(self):
         custom = [

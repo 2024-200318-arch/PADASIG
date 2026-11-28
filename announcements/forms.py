@@ -1,6 +1,7 @@
 from django import forms
 from secrets import token_urlsafe
 
+from .uploads import validate_image, validate_pdf
 from .models import Announcement
 from .services import BeneficiaryCSVValidationError, validate_beneficiary_csv
 
@@ -33,8 +34,16 @@ class AnnouncementAdminForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         list_file = cleaned.get("list_file")
-        if list_file and (cleaned.get("post_type") != "main" or not cleaned.get("benefit")):
-            self.add_error("list_file", "A beneficiary CSV requires a main post with a benefit program.")
+        if list_file and not cleaned.get("benefit"):
+            self.add_error(
+                "benefit",
+                "Select a benefit program in Step 1 before continuing with a beneficiary CSV.",
+            )
+        if list_file and cleaned.get("post_type") != "main":
+            self.add_error(
+                "post_type",
+                "Set Announcement type to Main in Step 1 before continuing with a beneficiary CSV.",
+            )
         if cleaned.get("show_list_to_seniors") and not cleaned.get("pdf_file"):
             self.add_error("pdf_file", "Upload a redacted PDF before making the PDF visible to seniors.")
         if "list_file" in self.changed_data:
@@ -50,3 +59,11 @@ class AnnouncementAdminForm(forms.ModelForm):
             else:
                 self.senior_ids = []
         return cleaned
+
+    def clean_photo(self):
+        value = self.cleaned_data.get("photo")
+        return validate_image(value) if "photo" in self.files else value
+
+    def clean_pdf_file(self):
+        value = self.cleaned_data.get("pdf_file")
+        return validate_pdf(value) if "pdf_file" in self.files else value

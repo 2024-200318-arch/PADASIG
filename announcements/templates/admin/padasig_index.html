@@ -1,0 +1,34 @@
+{% extends "admin/base.html" %}
+{% load i18n static %}
+
+{% block title %}OSCA workspace | PADASIG{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'admin/css/dashboard.css' %}"><link rel="stylesheet" href="{% static 'announcements/admin.css' %}?v=20261126">{% endblock %}
+{% block branding %}
+<div class="padasig-admin-brand">
+  <img src="{% static 'accounts/images/padasig.png' %}" alt="">
+  <span><strong>PADASIG</strong><small>OSCA Administration</small></span>
+</div>
+{% endblock %}
+{% block nav-global %}{% endblock %}
+{% block bodyclass %}{{ block.super }} dashboard padasig-dashboard{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block content_title %}{% endblock %}
+
+{% block content %}
+<main class="padasig-admin-home" id="content-main">
+  <header class="padasig-admin-home__header">
+    <div>
+      <h1>OSCA workspace</h1>
+      <p>Create official updates, maintain senior records, and review benefit information.</p>
+    </div>
+    {% if perms.announcements.add_announcement %}<a class="button padasig-admin-home__primary" href="{% url 'admin:announcements_announcement_add' %}">Create announcement</a>
+    {% elif perms.announcements.view_announcement %}<a class="button padasig-admin-home__primary" href="{% url 'admin:announcements_announcement_changelist' %}">Open announcements</a>{% endif %}
+  </header>
+  <section class="padasig-admin-home__navigation" aria-label="Administration pages">
+    {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
+  </section>
+</main>
+{% endblock %}
+
+{% block sidebar %}{% endblock %}

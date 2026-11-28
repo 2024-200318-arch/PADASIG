@@ -1,3 +1,4 @@
+from accounts.administration import ensure_administrator
 from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
@@ -13,6 +14,7 @@ from benefits.models import Benefit
 from .models import (
     Announcement,
     AnnouncementAuditLog,
+    AnnouncementRead,
     AnnouncementNotificationDispatch,
     InclusionRecord,
 )
@@ -151,6 +153,7 @@ class AdministrativeWorkflowTests(TestCase):
         )
 
     def test_preview_page_summarizes_publishable_record(self):
+        self.publisher.groups.add(ensure_administrator())
         draft = self.draft()
         self.client.force_login(self.publisher)
         response = self.client.get(reverse(
@@ -167,6 +170,7 @@ class AdministrativeWorkflowTests(TestCase):
         ).exists())
 
     def test_invalid_admin_upload_offers_private_downloadable_report(self):
+        self.publisher.groups.add(ensure_administrator())
         self.client.force_login(self.publisher)
         response = self.client.post(
             reverse("admin:announcements_announcement_add"),
@@ -200,3 +204,73 @@ class AdministrativeWorkflowTests(TestCase):
         self.assertFalse(editor.permissions.filter(codename="publish_announcement").exists())
         self.assertTrue(publisher.permissions.filter(codename="publish_announcement").exists())
         self.assertGreater(administrator.permissions.count(), publisher.permissions.count())
+
+    def test_admin_navigation_has_only_approved_pages_in_exact_order(self):
+        administrator = get_user_model().objects.create_superuser(
+            username="system_admin", password="AdministratorPass123!"
+        )
+        self.client.force_login(administrator)
+        response = self.client.get(reverse("admin:index"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "admin/padasig_index.html")
+        self.assertEqual(
+            [app["app_label"] for app in response.context["app_list"]],
+            ["announcements", "accounts"],
+        )
+        self.assertEqual(
+            [model["object_name"] for model in response.context["app_list"][0]["models"]],
+            ["Announcement", "InclusionRecord", "AnnouncementRead"],
+        )
+        self.assertEqual(
+            [model["object_name"] for model in response.context["app_list"][1]["models"]],
+            ["Senior", "ChangeLog"],
+        )
+        self.assertEqual(response.context["available_apps"], response.context["app_list"])
+
+    def test_hidden_admin_models_keep_authorized_direct_access(self):
+        administrator = get_user_model().objects.create_superuser(
+            username="direct_access_admin", password="AdministratorPass123!"
+        )
+        self.client.force_login(administrator)
+        response = self.client.get(reverse(
+            "admin:announcements_announcementauditlog_changelist"
+        ))
+        self.assertEqual(response.status_code, 200)
+        response = self.client.get(reverse("admin:auth_group_changelist"))
+        self.assertEqual(response.status_code, 200)
+
+
+    def test_workspace_analytics_selection_and_search(self):
+        self.editor.groups.add(ensure_administrator())
+        post = publish_announcement(self.draft(), self.publisher)
+        AnnouncementRead.objects.create(announcement=post, senior=Senior.objects.first())
+        draft = self.draft("Unpublished revision")
+        self.client.force_login(self.editor)
+        url = reverse("admin:announcements_announcement_changelist")
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["selected_post"], post)
+        self.assertEqual(response.context["total_posts"], 2)
+        self.assertEqual(response.context["registered_seniors"], 2)
+        metrics = response.context["insight_metrics"]
+        self.assertEqual(metrics[0]["percent"], 50)
+        self.assertIsNone(metrics[1]["value"])
+        self.assertEqual(metrics[2]["percent"], 100)
+        response = self.client.get(url, {"insight": draft.pk, "q": "Unpublished", "o": "1"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["selected_post"], draft)
+        self.assertEqual(response.context["cl"].result_count, 1)
+        self.assertEqual(response.context["insight_metrics"][2]["value"], 0)
+
+    def test_workspace_empty_database_and_permissions(self):
+        self.editor.groups.add(ensure_administrator())
+        Senior.objects.all().delete()
+        self.client.force_login(self.editor)
+        url = reverse("admin:announcements_announcement_changelist")
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.context["selected_post"])
+        self.assertEqual(response.context["insight_metrics"][0]["percent"], 0)
+        staff = get_user_model().objects.create_user(username="no_permissions", is_staff=True)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(url).status_code, 302)

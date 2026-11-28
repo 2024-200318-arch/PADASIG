@@ -1,0 +1,1 @@
+{% extends 'osca/shell.html' %}{% block workspace %}<section class="panel"><h1>Action could not be completed</h1><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul><a href="{% url 'osca:announcement_detail' announcement.pk %}">Return to the latest announcement</a></section>{% endblock %}

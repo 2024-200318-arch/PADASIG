@@ -17,6 +17,8 @@ def profile_picture_upload_to(instance, filename):
 
 
 class User(AbstractUser):
+    must_change_staff_password = models.BooleanField(default=False)
+
     """Django credentials and permissions; staff do not need a Senior ID.
 
     Inherits username, hashed password, is_active, is_staff, is_superuser,
@@ -122,3 +124,14 @@ class ChangeLog(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class AdministrativeAudit(models.Model):
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="administrative_actions")
+    target = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="administrative_history")
+    action = models.CharField(max_length=100)
+    details = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]

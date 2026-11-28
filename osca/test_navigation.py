@@ -1,0 +1,109 @@
+from types import SimpleNamespace
+
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
+
+from accounts.administration import ensure_administrator
+from osca.templatetags.account_ui import sidebar_section
+
+
+class SidebarNavigationTests(SimpleTestCase):
+    def match(self, name, **kwargs):
+        return SimpleNamespace(url_name=name, kwargs=kwargs)
+
+    def test_every_sidebar_route_maps_to_exactly_one_section(self):
+        cases = {
+            "announcements": [
+                ("announcements", {}),
+                ("announcement_create", {}),
+                ("announcement_edit", {"pk": 1}),
+                ("announcement_detail", {"pk": 1}),
+                ("announcement_publish", {"pk": 1}),
+                ("announcement_revision", {"pk": 1}),
+                ("announcement_archive", {"pk": 1}),
+                ("announcement_remove", {"pk": 1}),
+                ("announcement_remove_bulk", {}),
+            ],
+            "inclusions": [
+                ("records", {"kind": "inclusions"}),
+                ("record_detail", {"kind": "inclusions", "announcement_id": 1}),
+            ],
+            "reads": [
+                ("records", {"kind": "reads"}),
+                ("record_detail", {"kind": "reads", "announcement_id": 1}),
+            ],
+            "seniors": [
+                ("seniors", {}),
+                ("senior_create", {}),
+                ("senior_detail", {"pk": 1}),
+                ("senior_edit", {"pk": 1}),
+                ("account_action", {"kind": "senior", "pk": 1, "action": "reset"}),
+            ],
+            "administrators": [
+                ("staff", {}),
+                ("staff_create", {}),
+                ("account_action", {"kind": "staff", "pk": 1, "action": "reset"}),
+            ],
+            "activity": [("activity", {})],
+            "settings": [("password", {}), ("password_done", {})],
+        }
+
+        for expected, routes in cases.items():
+            for name, kwargs in routes:
+                with self.subTest(name=name, kwargs=kwargs):
+                    self.assertEqual(sidebar_section(self.match(name, **kwargs)), expected)
+
+    def test_unknown_and_invalid_record_routes_have_no_active_item(self):
+        self.assertIsNone(sidebar_section(None))
+        self.assertIsNone(sidebar_section(self.match("login")))
+        self.assertIsNone(sidebar_section(self.match("records", kind="unknown")))
+        self.assertIsNone(
+            sidebar_section(
+                self.match("account_action", kind="unknown", pk=1, action="reset")
+            )
+        )
+
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class SidebarNavigationRenderingTests(TestCase):
+    def setUp(self):
+        administrator = get_user_model().objects.create_user(
+            "navigation_admin", password="NavigationTest123!", is_staff=True
+        )
+        administrator.groups.add(ensure_administrator())
+        self.client.force_login(administrator)
+
+    def test_each_sidebar_destination_renders_one_active_item(self):
+        routes = [
+            ("osca:announcements", [], "announcements"),
+            ("osca:records", ["inclusions"], "inclusions"),
+            ("osca:records", ["reads"], "reads"),
+            ("osca:seniors", [], "seniors"),
+            ("osca:staff", [], "administrators"),
+            ("osca:activity", [], "activity"),
+            ("osca:password", [], "settings"),
+        ]
+
+        for route, args, section in routes:
+            with self.subTest(section=section):
+                url = reverse(route, args=args)
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                html = response.content.decode()
+                self.assertEqual(html.count('aria-current="page"'), 1)
+                self.assertIn(
+                    f'class="nav-current" aria-current="page" href="{url}"', html
+                )
+
+    def test_legacy_dashboard_url_redirects_to_announcements(self):
+        self.assertRedirects(
+            self.client.get(reverse("osca:dashboard")),
+            reverse("osca:announcements"),
+        )
+
+    def test_legacy_administrative_audit_url_redirects_to_activity_logs(self):
+        self.assertRedirects(
+            self.client.get(reverse("osca:administrative_history")),
+            reverse("osca:activity"),
+        )

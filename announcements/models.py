@@ -16,6 +16,7 @@ class AnnouncementQuerySet(models.QuerySet):
         return self.filter(
             workflow_state=Announcement.WorkflowState.PUBLISHED,
             is_published=True,
+            removed_at__isnull=True,
             publish_date__lte=on_date,
         )
 
@@ -75,6 +76,11 @@ class Announcement(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
         related_name="archived_announcements",
     )
+    removed_at = models.DateTimeField(null=True, blank=True)
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="removed_announcements",
+    )
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_announcements")  # Authoring staff account.
     updated_at = models.DateTimeField(auto_now=True)  # Post changes, not inclusion status changes.
     objects = AnnouncementQuerySet.as_manager()
@@ -90,6 +96,7 @@ class Announcement(models.Model):
             ("archive_announcement", "Can archive announcements"),
             ("create_announcement_revision", "Can create announcement revisions"),
             ("send_announcement_sms", "Can record an SMS notification dispatch"),
+            ("remove_announcement", "Can remove announcements"),
         ]
 
     def clean(self):
@@ -101,10 +108,20 @@ class Announcement(models.Model):
         if self.pk and self.post_type != "main" and self.inclusion_records.exists():
             raise ValidationError("A post with inclusion records cannot become a reminder.")
 
+    def clean_fields(self, exclude=None):
+        # Incomplete drafts may omit content; publication rechecks it explicitly.
+        excluded = set(exclude or ())
+        if self.workflow_state == self.WorkflowState.DRAFT:
+            excluded.add("body")
+        super().clean_fields(exclude=excluded)
+
     def save(self, *args, **kwargs):
         if self._state.adding and self.is_published and self.workflow_state == self.WorkflowState.DRAFT:
             self.workflow_state = self.WorkflowState.PUBLISHED
-        self.is_published = self.workflow_state == self.WorkflowState.PUBLISHED
+        self.is_published = (
+            self.workflow_state == self.WorkflowState.PUBLISHED
+            and self.removed_at is None
+        )
         if kwargs.get("update_fields") is not None:
             kwargs["update_fields"] = set(kwargs["update_fields"]) | {"is_published"}
         self.full_clean()
@@ -242,3 +259,80 @@ class AnnouncementNotificationDispatch(models.Model):
 
     def __str__(self):
         return f"{self.announcement} — {self.get_channel_display()}"
+
+
+class AnnouncementSMSBatch(models.Model):
+    """Saved SMS preparation only; never represents an attempted or sent message."""
+
+    MODE_SIMULATION = "simulation"
+    announcement = models.OneToOneField(
+        Announcement, on_delete=models.CASCADE, related_name="sms_batch"
+    )
+    enabled = models.BooleanField(default=False)
+    message = models.TextField(blank=True, max_length=1000)
+    mode = models.CharField(
+        max_length=12,
+        choices=[(MODE_SIMULATION, "Simulation Mode")],
+        default=MODE_SIMULATION,
+        editable=False,
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="created_sms_simulation_batches",
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="updated_sms_simulation_batches",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        super().clean()
+        self.message = self.message.strip()
+        if self.enabled and not self.message:
+            raise ValidationError({"message": "Enter an SMS message or disable notifications."})
+
+    def save(self, *args, **kwargs):
+        self.message = self.message.strip()
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.announcement} — SMS simulation"
+
+
+class AnnouncementSMSRecipient(models.Model):
+    """Private recipient snapshot for a simulated batch, separate from dispatch data."""
+
+    class Status(models.TextChoices):
+        READY = "ready", "Ready"
+        MISSING = "missing", "Missing"
+        INVALID = "invalid", "Invalid"
+        DUPLICATE = "duplicate", "Duplicate"
+
+    batch = models.ForeignKey(
+        AnnouncementSMSBatch, on_delete=models.CASCADE, related_name="recipients"
+    )
+    senior = models.ForeignKey(
+        "accounts.Senior", on_delete=models.PROTECT,
+        db_column="senior_record_id",
+        related_name="sms_simulation_recipients",
+    )
+    senior_id_snapshot = models.CharField(max_length=5)
+    full_name = models.CharField(max_length=200)
+    contact_number = models.CharField(max_length=30, blank=True)
+    normalized_number = models.CharField(max_length=13, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices)
+
+    class Meta:
+        ordering = ["senior_id_snapshot"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["batch", "senior"], name="unique_sms_simulation_recipient"
+            ),
+        ]
+        indexes = [models.Index(fields=["batch", "status"], name="sms_batch_status_idx")]
+
+    def __str__(self):
+        return f"{self.batch.announcement} — {self.senior_id_snapshot} ({self.status})"

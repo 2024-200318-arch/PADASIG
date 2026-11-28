@@ -1,0 +1,55 @@
+{% extends 'osca/base.html' %}{% load static %}
+{% block title %}OSCA Staff Login | PADASIG{% endblock %}
+{% block body_class %}staff-login{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'osca/login.css' %}?v=20261128-1">
+<script src="{% static 'osca/login.js' %}?v=20261128-1"></script>
+{% endblock %}
+{% block body %}
+<div class="staff-auth-map" aria-hidden="true"></div>
+<div class="staff-auth-controls" aria-label="Display preferences">
+  <div class="language-picker">
+    <button class="preference-control language-trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="staff-language-menu" data-language-trigger>
+      <span data-current-flag aria-hidden="true">
+        <svg class="flag-icon" viewBox="0 0 32 20"><rect width="32" height="20" rx="3" fill="#fff"/><path fill="#B22234" d="M0 0h32v2H0zm0 4h32v2H0zm0 4h32v2H0zm0 4h32v2H0zm0 4h32v2H0z"/><path fill="#3C3B6E" d="M0 0h14v10H0z"/><g fill="#fff"><circle cx="3" cy="2.5" r=".7"/><circle cx="7" cy="2.5" r=".7"/><circle cx="11" cy="2.5" r=".7"/><circle cx="5" cy="5" r=".7"/><circle cx="9" cy="5" r=".7"/><circle cx="3" cy="7.5" r=".7"/><circle cx="7" cy="7.5" r=".7"/><circle cx="11" cy="7.5" r=".7"/></g></svg>
+      </span>
+      <span class="language-name" data-language-name>English</span>
+      <svg class="control-icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <div class="language-menu" id="staff-language-menu" role="menu" aria-label="Language" hidden data-language-menu>
+      <button type="button" role="menuitemradio" aria-checked="true" data-language-option="en">
+        <svg class="flag-icon" viewBox="0 0 32 20" aria-hidden="true"><rect width="32" height="20" rx="3" fill="#fff"/><path fill="#B22234" d="M0 0h32v2H0zm0 4h32v2H0zm0 4h32v2H0zm0 4h32v2H0zm0 4h32v2H0z"/><path fill="#3C3B6E" d="M0 0h14v10H0z"/><g fill="#fff"><circle cx="3" cy="2.5" r=".7"/><circle cx="7" cy="2.5" r=".7"/><circle cx="11" cy="2.5" r=".7"/><circle cx="5" cy="5" r=".7"/><circle cx="9" cy="5" r=".7"/><circle cx="3" cy="7.5" r=".7"/><circle cx="7" cy="7.5" r=".7"/><circle cx="11" cy="7.5" r=".7"/></g></svg>
+        <span>English</span><svg class="check-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>
+      </button>
+      <button type="button" role="menuitemradio" aria-checked="false" data-language-option="fil">
+        <svg class="flag-icon" viewBox="0 0 32 20" aria-hidden="true"><path fill="#0038A8" d="M0 0h32v10H0z"/><path fill="#CE1126" d="M0 10h32v10H0z"/><path fill="#fff" d="M0 0v20l14-10z"/><circle cx="4.4" cy="10" r="1.7" fill="#FCD116"/><g fill="#FCD116"><circle cx="2.4" cy="3" r=".8"/><circle cx="2.4" cy="17" r=".8"/><circle cx="11.2" cy="10" r=".8"/></g></svg>
+        <span>Filipino</span><svg class="check-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>
+      </button>
+    </div>
+  </div>
+  <button class="preference-control theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode">
+    <svg class="control-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></svg>
+    <svg class="control-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>
+  </button>
+</div>
+
+<main id="main" class="staff-auth-shell">
+  <section class="staff-auth-card" aria-labelledby="login-title">
+    <div class="staff-auth-logo-wrap">
+      <img class="staff-auth-logo logo-light" src="{% static 'osca/images/padasig-logo-light.png' %}" alt="PADASIG">
+      <img class="staff-auth-logo logo-dark" src="{% static 'osca/images/padasig-logo-dark.png' %}" alt="PADASIG">
+    </div>
+    <header class="staff-auth-heading"><h1 id="login-title" data-i18n="title">OSCA staff sign in</h1><p data-i18n="subtitle">Use your staff account.</p></header>
+    <form method="post" class="staff-auth-form" data-login-form>
+      {% csrf_token %}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      {% if form.errors %}<div class="staff-auth-error" role="alert">{{ form.non_field_errors }}{% for field in form %}{{ field.errors }}{% endfor %}</div>{% endif %}
+      <div class="staff-auth-field"><label for="id_username" data-i18n="username">Username</label><input id="id_username" name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" maxlength="150" required autofocus placeholder="Enter your username" data-i18n-placeholder="usernamePlaceholder"></div>
+      <div class="staff-auth-field"><label for="id_password" data-i18n="password">Password</label><div class="staff-auth-password"><input id="id_password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password" data-i18n-placeholder="passwordPlaceholder"><button type="button" class="password-toggle" data-login-password aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+      <button class="staff-auth-submit" type="submit" data-login-submit><span data-submit-label data-i18n="submit">Log in</span><span class="button-spinner" aria-hidden="true"></span></button>
+    </form>
+    <p class="staff-auth-help" data-i18n="help">Forgot your password? Contact your administrator.</p>
+    <a class="staff-auth-senior-link" href="{% url 'accounts:login' %}"><span data-i18n="seniorPrefix">Senior citizen?</span> <span data-i18n="seniorLink">Go to senior login</span></a>
+  </section>
+</main>
+<p class="staff-auth-caption" data-i18n="caption">Authorized staff access only.</p>
+{% endblock %}

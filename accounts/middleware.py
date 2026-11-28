@@ -18,6 +18,9 @@ class SeniorSessionMiddleware:
 
     def process_view(self, request, view_func, view_args, view_kwargs):
         match = request.resolver_match
+        if request.user.is_authenticated and request.user.is_staff and request.user.must_change_staff_password:
+            if match.namespace in {"osca", "admin"} and not (match.namespace == "osca" and match.url_name in {"password", "logout", "login"}):
+                return redirect("osca:password")
         if match.namespace != "accounts":
             return None
         name = match.url_name

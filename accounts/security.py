@@ -13,10 +13,17 @@ def throttle_key(kind, value):
 
 
 def authenticate_senior(request, senior_id, password):
-    """Lock both counters while checking credentials, including unknown IDs."""
+    return authenticate_with_throttle(
+        request, "id", normalize_senior_id(senior_id),
+        senior_id=senior_id, password=password,
+    )
+
+
+def authenticate_with_throttle(request, kind, identifier, **credentials):
+    """Reuse locked database counters for senior and staff authentication."""
     now = timezone.now()
     window = timedelta(seconds=settings.LOGIN_LOCK_SECONDS)
-    id_key = throttle_key("id", normalize_senior_id(senior_id))
+    id_key = throttle_key(kind, identifier)
     keys = sorted([id_key, throttle_key("ip", request.META.get("REMOTE_ADDR", "unknown"))])
     with transaction.atomic():
         for key in keys:
@@ -27,7 +34,7 @@ def authenticate_senior(request, senior_id, password):
         for row in counters:
             if now - row.window_started_at >= window:
                 row.failures, row.locked_until, row.window_started_at = 0, None, now
-        user = authenticate(request, senior_id=senior_id, password=password)
+        user = authenticate(request, **credentials)
         for row in counters:
             if user is None:
                 row.failures += 1

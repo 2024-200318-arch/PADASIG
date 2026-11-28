@@ -1,0 +1,172 @@
+from accounts.administration import ensure_administrator
+from datetime import timedelta
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+from accounts.models import Senior
+from announcements.models import Announcement, AnnouncementRead, InclusionRecord
+from announcements.roles import ensure_osca_groups
+
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class OSCAFoundationTests(TestCase):
+    def setUp(self):
+        self.roles = ensure_osca_groups()
+        self.editor = self.staff("editor", self.roles[0])
+        self.publisher = self.staff("publisher", self.roles[1])
+        self.administrator = self.staff("administrator", self.roles[2])
+        self.superuser = get_user_model().objects.create_superuser("root", password="TestSecret123!")
+        self.senior_user = get_user_model().objects.create_user("senior", password="TestSecret123!")
+        self.senior = Senior.objects.create(user=self.senior_user, senior_id="12345", full_name="Test Senior")
+        self.administrator_group = ensure_administrator()
+        self.publisher.groups.set([self.administrator_group])
+        self.administrator.groups.set([self.administrator_group])
+        self.login_url = reverse("osca:login")
+        self.dashboard_url = reverse("osca:announcements")
+
+    def staff(self, username, group=None):
+        user = get_user_model().objects.create_user(username, password="TestSecret123!", is_staff=True)
+        if group:
+            user.groups.add(group)
+        return user
+
+    def post(self, title="Published information", **kwargs):
+        values = {"title": title, "body": "Test public content", "publish_date": timezone.localdate(), "created_by": self.editor, "is_published": True}
+        values.update(kwargs)
+        return Announcement.objects.create(**values)
+
+    def test_all_approved_roles_and_superuser_can_log_in(self):
+        for user in (self.publisher, self.administrator, self.superuser):
+            with self.subTest(user=user.username):
+                client = Client()
+                response = client.post(self.login_url, {"username": user.username, "password": "TestSecret123!"})
+                self.assertRedirects(response, self.dashboard_url)
+                self.assertEqual(client.session["_auth_user_id"], str(user.pk))
+
+    def test_wrong_credentials_and_unapproved_staff_are_denied(self):
+        unassigned = self.staff("unassigned")
+        for username, password in (("editor", "wrong"), ("unknown", "wrong"), (unassigned.username, "TestSecret123!"), ("senior", "TestSecret123!"), ("editor", "TestSecret123!")):
+            client = Client()
+            response = client.post(self.login_url, {"username": username, "password": password})
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "Unable to sign in")
+            self.assertNotIn("_auth_user_id", client.session)
+
+    def test_inactive_and_nonstaff_role_members_are_denied(self):
+        self.editor.is_active = False
+        self.editor.save()
+        self.publisher.is_staff = False
+        self.publisher.save()
+        for user in (self.editor, self.publisher):
+            response = self.client.post(self.login_url, {"username": user.username, "password": "TestSecret123!"})
+            self.assertContains(response, "Unable to sign in")
+            self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_anonymous_redirect_and_authenticated_senior_forbidden(self):
+        response = self.client.get(self.dashboard_url)
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith(self.login_url))
+        self.client.force_login(self.senior_user)
+        self.assertEqual(self.client.get(self.dashboard_url).status_code, 403)
+        self.assertEqual(self.client.get(reverse("osca:password")).status_code, 403)
+
+    def test_role_removal_takes_effect_on_next_request(self):
+        self.client.force_login(self.publisher)
+        self.assertEqual(self.client.get(self.dashboard_url).status_code, 200)
+        self.publisher.groups.clear()
+        self.assertEqual(self.client.get(self.dashboard_url).status_code, 403)
+
+    def test_csrf_and_post_only_logout_and_read_only_dashboard(self):
+        client = Client(enforce_csrf_checks=True)
+        self.assertEqual(client.post(self.login_url, {"username": "publisher", "password": "TestSecret123!"}).status_code, 403)
+        client.force_login(self.publisher)
+        self.assertEqual(client.post(reverse("osca:logout")).status_code, 403)
+        self.assertEqual(client.get(reverse("osca:logout")).status_code, 405)
+        self.client.force_login(self.publisher)
+        self.assertEqual(self.client.post(self.dashboard_url).status_code, 405)
+        self.assertRedirects(self.client.post(reverse("osca:logout")), self.login_url)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_login_throttle_blocks_correct_password_after_repeated_failures(self):
+        for _ in range(5):
+            self.client.post(self.login_url, {"username": "publisher", "password": "wrong"})
+        response = self.client.post(self.login_url, {"username": "publisher", "password": "TestSecret123!"})
+        self.assertContains(response, "Unable to sign in")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_next_url_cannot_redirect_staff_outside_portal(self):
+        response = self.client.post(self.login_url + "?next=https://example.org/", {"username": "publisher", "password": "TestSecret123!"})
+        self.assertRedirects(response, self.dashboard_url)
+
+    def test_admin_is_accessible_to_consolidated_administrators(self):
+        for user in (self.publisher, self.administrator):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(reverse("admin:announcements_announcement_changelist")).status_code, 200)
+        self.client.force_login(self.publisher)
+        self.assertFalse(self.editor.has_perm("announcements.publish_announcement"))
+        self.assertTrue(self.publisher.has_perm("announcements.publish_announcement"))
+
+    def test_actual_dashboard_values_selection_search_and_sort(self):
+        older = self.post("Older post", publish_date=timezone.localdate() - timedelta(days=1))
+        latest = self.post("Newest post")
+        self.post("Draft post", is_published=False)
+        AnnouncementRead.objects.create(announcement=latest, senior=self.senior)
+        InclusionRecord.objects.create(announcement=latest, senior=self.senior, updated_by=self.administrator)
+        self.client.force_login(self.administrator)
+        response = self.client.get(self.dashboard_url)
+        self.assertEqual(response.context["selected_post"], latest)
+        self.assertEqual(response.context["total_posts"], 3)
+        self.assertEqual(response.context["registered_seniors"], 1)
+        self.assertEqual(response.context["insight_metrics"][0]["percent"], 100)
+        self.assertIsNone(response.context["insight_metrics"][1]["value"])
+        self.assertEqual(response.context["insight_metrics"][2]["percent"], 100)
+        response = self.client.get(self.dashboard_url, {"q": "Older", "sort": "oldest", "insight": older.pk})
+        self.assertEqual(response.context["selected_post"], older)
+        self.assertEqual(list(response.context["page_obj"]), [older])
+        self.assertEqual(response.context["insight_metrics"][0]["value"], 0)
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_empty_results_and_zero_denominators(self):
+        self.senior.delete()
+        self.client.force_login(self.administrator)
+        response = self.client.get(self.dashboard_url, {"insight": "9" * 100, "sort": "bad", "page": "bad"})
+        self.assertContains(response, "No announcements yet")
+        self.assertEqual(response.context["insight_metrics"][0]["percent"], 0)
+        self.assertIsNone(response.context["selected_post"])
+        self.post()
+        self.assertContains(self.client.get(self.dashboard_url, {"q": "missing"}), "No announcements match")
+
+    def test_model_permissions_control_data_and_actions(self):
+        self.post("Restricted title")
+        self.client.force_login(self.publisher)
+        response = self.client.get(self.dashboard_url)
+        self.administrator_group.permissions.clear()
+        response = self.client.get(self.dashboard_url)
+        self.assertNotContains(response, "Restricted title")
+        self.assertNotContains(response, "Create Post")
+        self.assertIsNone(response.context["registered_seniors"])
+
+    def test_password_change_preserves_staff_session_and_uses_existing_account(self):
+        self.client.force_login(self.publisher)
+        response = self.client.post(reverse("osca:password"), {"old_password": "TestSecret123!", "new_password1": "ChangedSecret456!", "new_password2": "ChangedSecret456!"})
+        self.assertRedirects(response, reverse("osca:password_done"))
+        self.publisher.refresh_from_db()
+        self.assertTrue(self.publisher.check_password("ChangedSecret456!"))
+        self.assertEqual(self.client.get(self.dashboard_url).status_code, 200)
+
+    def test_separate_login_pages_still_render(self):
+        response = self.client.get(self.login_url)
+        self.assertContains(response, 'name="username"')
+        self.assertNotContains(response, 'name="senior_id"')
+        self.assertContains(response, 'class="staff-auth-card"')
+        self.assertContains(response, 'data-theme-toggle')
+        self.assertContains(response, 'data-language-option="fil"')
+        self.assertContains(response, 'osca/login.css')
+        self.assertContains(response, 'osca/login.js')
+        self.assertNotContains(response, 'value="PADASIG"')
+        self.assertNotContains(response, 'Make announcements')
+        self.assertNotContains(response, 'riverfront.png')
+        response = self.client.get(reverse("accounts:login"))
+        self.assertContains(response, 'name="senior_id"')

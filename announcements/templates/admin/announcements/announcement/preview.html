@@ -20,9 +20,9 @@
     <span class="padasig-status padasig-status--{{ announcement.workflow_state }}">{{ announcement.get_workflow_state_display }} · v{{ announcement.revision_number }}</span>
   </header>
 
-  {% if summary.validation_error %}
+  {% if summary.validation_error or summary.validation_errors %}
     <section class="padasig-validation-alert" role="alert">
-      <strong>Publishing is blocked.</strong>
+      <strong>Publishing is blocked.</strong>{% for error in summary.validation_errors %}<p>{{ error }}</p>{% endfor %}
       <p>{{ summary.validation_error.messages.0 }}</p>
       {% if report_token %}<a href="{% url 'admin:announcements_announcement_validation_report' report_token %}">Download validation error report</a>{% endif %}
     </section>
@@ -76,10 +76,10 @@
 
   <div class="padasig-review__actions">
     <a class="button" href="{{ change_url }}">Back to edit</a>
-    {% if announcement.workflow_state == 'draft' and can_publish and not summary.validation_error %}
+    {% if announcement.workflow_state == 'draft' and can_publish and not summary.validation_error and not summary.validation_errors %}
       <form method="post">{% csrf_token %}<input type="hidden" name="action" value="publish"><label><input type="checkbox" required> I confirm that OSCA reviewed this announcement and beneficiary list.</label><button class="button default" type="submit">Publish announcement</button></form>
     {% elif announcement.workflow_state == 'draft' and not can_publish %}
-      <p class="help">Preview complete. An OSCA Publisher or System Administrator must publish this draft.</p>
+      <p class="help">Preview complete. An authorized Administrator must publish this draft.</p>
     {% endif %}
   </div>
 </main>

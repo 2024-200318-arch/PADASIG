@@ -1,0 +1,51 @@
+.osca-workspace { --ring-track:#e7edf7; background:#f4f8fd; }
+.osca-workspace #header { background:#123b82; }
+.osca-logo { width:100px; height:64px; object-fit:contain; background:white; border-radius:8px; }
+.osca-workspace #content { padding:24px; min-width:0; }
+.osca-layout { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:24px; }
+.osca-center { min-width:0; }
+.osca-management { display:flow-root; }
+.osca-workspace #content-main { float:none; width:100%; }
+.osca-title .button { background:#123b82; color:white; padding:12px 18px; border-radius:8px; }
+.osca-welcome { position:relative; padding:28px; padding-right:72px; border-radius:16px; background:linear-gradient(110deg,#087cae,#123b82); color:white; margin-bottom:24px; }
+.osca-welcome h1 { color:white; font-size:1.8rem; font-weight:700; margin:0 0 12px; }
+.osca-welcome p { margin:0; }
+.osca-settings { position:absolute; right:20px; top:24px; z-index:3; }
+.osca-settings summary { cursor:pointer; list-style:none; padding:8px; }
+.osca-settings a { display:block; padding:12px; background:white; color:#123b82; }
+.osca-management,.osca-insights,.osca-totals section { background:var(--body-bg); border:1px solid var(--hairline-color); border-radius:16px; padding:20px; }
+.osca-title { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:16px; }
+.osca-title h2,.osca-insights h2 { margin:0; font-size:1.3rem; }
+.osca-sort { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+.osca-workspace select { max-width:100%; min-height:44px; }
+.osca-workspace #changelist { border:0; background:transparent; }
+.osca-workspace #toolbar { border:0; background:transparent; padding:12px 0; }
+.osca-workspace #toolbar form input[type=text] { width:min(100%,360px); box-sizing:border-box; }
+.osca-workspace #changelist .results { width:100%; overflow-x:auto; }
+.osca-workspace #result_list { width:100%; }
+.osca-workspace #result_list thead th { background:#123b82; color:white; }
+.osca-workspace #result_list thead th a { color:white; }
+.osca-workspace #result_list td,.osca-workspace #result_list th { padding:14px 10px; }
+.osca-workspace #result_list tbody th { min-width:130px; }
+.osca-totals { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:24px; }
+.osca-totals span { display:block; font-size:.8rem; color:var(--body-quiet-color); }
+.osca-totals strong { display:block; font-size:1.7rem; margin-top:16px; }
+.osca-insights select { width:100%; margin:8px 0; }
+.osca-insights label { display:block; margin-top:18px; }
+.osca-rings { display:block; width:100%; max-width:260px; margin:16px auto; }
+.osca-metric { display:grid; grid-template-columns:1fr auto; gap:8px; padding:14px 0; border-top:1px solid var(--hairline-color); }
+.osca-metric strong { border-left:3px solid var(--metric-color); padding-left:8px; }
+.osca-metric small { grid-column:1/-1; color:var(--body-quiet-color); }
+.osca-workspace a:focus-visible,.osca-workspace summary:focus-visible { outline:3px solid #2878ea; outline-offset:3px; }
+@media(min-width:1025px) { .osca-workspace #nav-sidebar { position:fixed; left:23px; top:124px; bottom:0; width:240px; overflow:auto; } .osca-workspace .main.shifted > #content-start { margin-left:264px; } }
+@media(max-width:1250px) { .osca-layout { grid-template-columns:1fr; } .osca-analytics { display:grid; grid-template-columns:1fr 1fr; gap:20px; } }
+@media(max-width:650px) { .osca-workspace #content { padding:12px; } .osca-analytics { display:block; } .osca-management { padding:12px; } .osca-title { flex-wrap:wrap; } .osca-welcome h1 { font-size:1.4rem; } }
+
+.osca-workspace #result_list { table-layout:fixed; }
+.osca-workspace #result_list th,.osca-workspace #result_list td { overflow-wrap:anywhere; min-width:0; }
+.osca-workspace #toolbar form { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.osca-workspace #toolbar form input { min-height:40px; }
+.osca-workspace #toolbar form > div { display:flex; align-items:center; gap:8px; width:100%; min-width:0; }
+.osca-workspace #toolbar form input[type=text] { flex:1; min-width:0; width:auto; }
+.osca-workspace #toolbar form input[type=submit] { flex:none; }
+@media(max-width:650px) { .osca-workspace #result_list { min-width:560px; } }

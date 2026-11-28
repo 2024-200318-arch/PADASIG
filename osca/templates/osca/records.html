@@ -1,0 +1,37 @@
+{% extends 'osca/account_base.html' %}
+{% block account_content %}
+<header class="record-page-heading">
+  <div>
+    <h1>{% if kind == 'inclusions' %}Inclusion Records{% else %}Announcement Reads{% endif %}</h1>
+    <p class="muted">Read-only history grouped by announcement and revision.</p>
+  </div>
+</header>
+<form class="table-controls record-search" method="get">
+  <div class="search-field">
+    <label for="record-search">Announcement title</label>
+    <input type="search" name="q" id="record-search" value="{{ q }}" placeholder="Search announcement titles" maxlength="200">
+  </div>
+  <div class="search-actions">
+    <button class="button secondary">Search</button>
+    {% if q %}<a class="button secondary" href="{% url 'osca:records' kind %}">Clear search</a>{% endif %}
+  </div>
+</form>
+<div class="table-scroll" tabindex="0" role="region" aria-label="{% if kind == 'inclusions' %}Inclusion records{% else %}Announcement reads{% endif %} grouped by announcement">
+  <table>
+    <caption class="sr-only">Records are ordered by publication date, newest first. Each revision is listed separately.</caption>
+    <thead><tr><th scope="col">Announcement Title</th>{% if kind == 'inclusions' %}<th scope="col">Date</th><th scope="col">Total Included Beneficiaries</th>{% else %}<th scope="col">Latest Read Date/Time</th><th scope="col">Total Unique Readers</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for announcement in page_obj %}
+      <tr>
+        <th scope="row"><a class="record-title-link" href="{% url 'osca:record_detail' kind announcement.pk %}?list_q={{ q|urlencode }}&amp;list_page={{ list_page }}">{{ announcement.title }} <span>v{{ announcement.revision_number }}</span></a></th>
+        <td>{% if kind == 'inclusions' %}{{ announcement.publish_date|date:'M j, Y' }}{% else %}{{ announcement.latest_record|date:'M j, Y, g:i A' }}{% endif %}</td>
+        <td class="numeric-cell">{{ announcement.total_records }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="3" class="empty">{% if q %}No announcements match “{{ q }}”.{% elif kind == 'inclusions' %}No announcements have inclusion records yet.{% else %}No announcement reads have been recorded yet.{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include 'osca/components/pagination.html' %}
+{% endblock %}
