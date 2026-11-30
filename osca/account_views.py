@@ -1,4 +1,6 @@
 import secrets
+import mimetypes
+from collections import defaultdict
 from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -6,8 +8,9 @@ from django.core import signing
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
+from django.db.models.deletion import ProtectedError
 from django.db.models import Count, Max, Q
-from django.http import Http404
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -15,8 +18,19 @@ from django.views import View
 from django.views.decorators.cache import never_cache
 from accounts.models import Senior, ChangeLog, AdministrativeAudit
 from accounts.forms import SeniorCreationForm
-from accounts.administration import audit, account_state, change_status, reset_password, ensure_administrator, is_administrator
+from accounts.administration import (
+    account_state,
+    audit,
+    change_status,
+    deletion_eligibility,
+    ensure_administrator,
+    is_administrator,
+    permanently_delete_administrator,
+    permanently_delete_senior,
+    reset_password,
+)
 from announcements.models import Announcement, AnnouncementAuditLog, InclusionRecord, AnnouncementRead
+from announcements.reporting import poster_presentation
 from .access import OSCAMemberRequiredMixin
 from .account_forms import SeniorRecordForm, StaffRecordForm, ActivityFilterForm
 
@@ -35,6 +49,20 @@ def label_logs(records):
     return records
 
 
+def present_senior(senior):
+    """Attach display-only account state and initials without adding queries."""
+    senior.state = account_state(senior)
+    senior.state_key = senior.state.lower().replace(' setup', '')
+    name_parts = senior.full_name.split()
+    if not name_parts:
+        senior.display_initials = ''
+    elif len(name_parts) == 1:
+        senior.display_initials = name_parts[0][:2].upper()
+    else:
+        senior.display_initials = (name_parts[0][0] + name_parts[-1][0]).upper()
+    return senior
+
+
 @method_decorator(never_cache, name='dispatch')
 class AccountView(OSCAMemberRequiredMixin, View):
     pass
@@ -44,14 +72,39 @@ class SeniorListView(AccountView):
     def get(self, request):
         all_records = Senior.objects.select_related('user')
         records = all_records
-        q = request.GET.get('q','')[:200].strip(); state = request.GET.get('state','')
+        q = request.GET.get('q','')[:200].strip()
+        state = request.GET.get('state','')
+        if state not in {'active', 'pending', 'inactive'}:
+            state = ''
         if q: records = records.filter(Q(senior_id__icontains=q)|Q(full_name__icontains=q))
         if state == 'inactive': records = records.filter(user__is_active=False)
         elif state == 'active': records = records.filter(user__is_active=True,onboarding_completed_at__isnull=False)
         elif state == 'pending': records = records.filter(user__is_active=True,onboarding_completed_at__isnull=True)
+        counts = all_records.aggregate(
+            total=Count('pk'),
+            active=Count('pk', filter=Q(user__is_active=True, onboarding_completed_at__isnull=False)),
+            pending=Count('pk', filter=Q(user__is_active=True, onboarding_completed_at__isnull=True)),
+            inactive=Count('pk', filter=Q(user__is_active=False)),
+        )
         result = page(request, records)
-        for senior in result: senior.state = account_state(senior)
-        return render(request,'osca/seniors.html', {'page_obj':result,'q':q,'state':state,'total':all_records.count(),'active':all_records.filter(user__is_active=True,onboarding_completed_at__isnull=False).count(),'pending':all_records.filter(user__is_active=True,onboarding_completed_at__isnull=True).count(),'inactive':all_records.filter(user__is_active=False).count()})
+        for senior in result:
+            present_senior(senior)
+        total = counts['total']
+        shares = {
+            key: None if not total else round(counts[key] * 100 / total)
+            for key in ('active', 'pending', 'inactive')
+        }
+        return render(request,'osca/seniors.html', {
+            'page_obj': result,
+            'q': q,
+            'state': state,
+            'total': total,
+            'active': counts['active'],
+            'pending': counts['pending'],
+            'inactive': counts['inactive'],
+            'shares': shares,
+            'result_count': result.paginator.count,
+        })
 
 
 class SeniorCreateView(AccountView):
@@ -95,7 +148,7 @@ class SeniorCreateView(AccountView):
 
 class SeniorEditView(AccountView):
     def get(self,request,pk):
-        senior = get_object_or_404(Senior.objects.select_related('user'),pk=pk)
+        senior = present_senior(get_object_or_404(Senior.objects.select_related('user'),pk=pk))
         return render(request,'osca/senior_form.html',{'form':SeniorRecordForm(instance=senior),'title':'Edit senior','senior':senior})
 
     def post(self,request,pk):
@@ -106,7 +159,7 @@ class SeniorEditView(AccountView):
                 form.save(); senior.user.email = form.cleaned_data['email']; senior.user.save(update_fields=['email'])
                 if form.changed_data: audit(request.user,senior.user,'profile_updated',form.changed_data)
                 messages.success(request,'Senior information updated.'); return redirect('osca:senior_detail',pk=pk)
-        return render(request,'osca/senior_form.html',{'form':form,'title':'Edit senior','senior':senior},status=422)
+        return render(request,'osca/senior_form.html',{'form':form,'title':'Edit senior','senior':present_senior(senior)},status=422)
 
 
 class SeniorDetailView(AccountView):
@@ -120,7 +173,11 @@ class SeniorDetailView(AccountView):
         else: tab = 'overview'
         result = page(request,records) if records is not None else None
         if tab == 'activity': label_logs(result)
-        return render(request,'osca/senior_detail.html',{'senior':senior,'state':account_state(senior),'tab':tab,'page_obj':result})
+        delete_allowed, delete_reason = deletion_eligibility(request.user, senior.user, 'senior')
+        return render(request,'osca/senior_detail.html',{
+            'senior':senior,'state':account_state(senior),'tab':tab,'page_obj':result,
+            'delete_allowed':delete_allowed,'delete_reason':delete_reason,
+        })
 
 
 class AccountActionView(AccountView):
@@ -155,8 +212,43 @@ class AccountActionView(AccountView):
 class StaffView(AccountView):
     def get(self,request):
         records=page(request,get_user_model().objects.filter(is_staff=True).order_by('username'))
-        for user in records: user.authorized = user.is_superuser or user.groups.filter(name='Administrator').exists()
+        for user in records:
+            user.authorized = user.is_superuser or user.groups.filter(name='Administrator').exists()
+            user.delete_allowed, user.delete_reason = deletion_eligibility(request.user,user,'staff')
         return render(request,'osca/staff.html',{'page_obj':records})
+
+
+class AccountDeleteView(AccountView):
+    """POST-only permanent deletion; confirmation and policy are server enforced."""
+    def post(self, request, kind, pk):
+        confirmation = request.POST.get('confirmation', '')
+        try:
+            if kind == 'senior':
+                permanently_delete_senior(request.user, pk, confirmation)
+                messages.success(request, 'Senior account deleted successfully.')
+                return redirect('osca:seniors')
+            if kind == 'staff':
+                permanently_delete_administrator(request.user, pk, confirmation)
+                messages.success(request, 'Administrator account deleted successfully.')
+                return redirect('osca:staff')
+            raise Http404
+        except (Senior.DoesNotExist, get_user_model().DoesNotExist):
+            messages.warning(request, 'This account was already removed or no longer exists.')
+            return redirect('osca:seniors' if kind == 'senior' else 'osca:staff')
+        except ValidationError as error:
+            return render(
+                request,
+                'osca/account_error.html',
+                {'error': ' '.join(error.messages)},
+                status=409,
+            )
+        except ProtectedError:
+            return render(
+                request,
+                'osca/account_error.html',
+                {'error': 'This account cannot be deleted because a required retained record cannot yet be anonymized.'},
+                status=409,
+            )
 
 
 class StaffCreateView(AccountView):
@@ -180,8 +272,10 @@ class StaffCreateView(AccountView):
 class ActivityView(AccountView):
     def get(self,request):
         form=ActivityFilterForm(request.GET)
-        form.fields['action'].choices += [(value,action_label(value)) for value in ChangeLog.objects.order_by('action').values_list('action',flat=True).distinct()]
-        logs=ChangeLog.objects.all()
+        # This page is current-account activity, not retained administrative or
+        # anonymized operational history. Null-senior records stay off this UI.
+        logs=ChangeLog.objects.filter(senior__isnull=False)
+        form.fields['action'].choices += [(value,action_label(value)) for value in logs.order_by('action').values_list('action',flat=True).distinct()]
         if form.is_valid():
             data=form.cleaned_data
             if data['q']: logs=logs.filter(Q(senior__senior_id__icontains=data['q'])|Q(senior__full_name__icontains=data['q']))
@@ -214,25 +308,80 @@ class RecordsView(AccountView):
         q=request.GET.get('q','')[:200].strip()
         if kind == 'inclusions':
             records=Announcement.objects.filter(inclusion_records__isnull=False).annotate(
-                total_records=Count('inclusion_records__senior_id',distinct=True),
+                total_records=Count('inclusion_records',distinct=True),
             )
         else:
-            records=Announcement.objects.filter(read_receipts__isnull=False).annotate(
-                total_records=Count('read_receipts__senior_id',distinct=True),
+            records=Announcement.objects.filter(removed_at__isnull=True).select_related('revision_of').annotate(
+                total_records=Count('read_receipts',distinct=True),
                 latest_record=Max('read_receipts__read_at'),
             )
         if q: records=records.filter(title__icontains=q)
         records=records.order_by('-publish_date','-pk')
-        result=page(request,records)
+        result=(Paginator(records,12).get_page(request.GET.get('page')) if kind == 'reads' else page(request,records))
+        if kind == 'reads':
+            announcement_ids=[announcement.pk for announcement in result]
+            readers=AnnouncementRead.objects.filter(
+                announcement_id__in=announcement_ids,
+            ).select_related('senior').order_by('announcement_id','-read_at','-pk')
+            readers_by_announcement=defaultdict(list)
+            for receipt in readers:
+                if receipt.senior is None:
+                    continue
+                bucket=readers_by_announcement[receipt.announcement_id]
+                if len(bucket) >= 4:
+                    continue
+                senior=receipt.senior
+                senior.avatar_url=(
+                    reverse('osca:record_detail',args=['reads',receipt.announcement_id])
+                    + f'?avatar={senior.pk}'
+                    if senior.profile_picture else ''
+                )
+                bucket.append(senior)
+            for announcement in result:
+                poster_source=announcement if announcement.photo else announcement.revision_of
+                if poster_source and not poster_source.photo:
+                    poster_source=None
+                announcement.recent_readers=readers_by_announcement[announcement.pk]
+                announcement.poster_source=poster_source
+                announcement.poster_meta=poster_presentation(poster_source)
+                announcement.poster_url=(
+                    reverse('osca:announcement_file',args=[poster_source.pk,'photo'])
+                    if poster_source else ''
+                )
         return render(request,'osca/records.html',{
             'page_obj':result,'kind':kind,'q':q,'list_page':result.number,
+            'result_count':result.paginator.count,
         })
 
 
 class RecordDetailView(AccountView):
     def get(self,request,kind,announcement_id):
         if kind not in ['inclusions','reads']: raise Http404
-        announcement=get_object_or_404(Announcement,pk=announcement_id)
+        announcement_query=Announcement.objects.filter(pk=announcement_id)
+        if kind == 'inclusions':
+            # Inclusion history is retained when an announcement is soft-removed.
+            # Require a real historical record so this route cannot expose an
+            # otherwise hidden announcement through a guessed identifier.
+            announcement_query=announcement_query.filter(inclusion_records__isnull=False).distinct()
+        else:
+            announcement_query=announcement_query.filter(removed_at__isnull=True)
+        announcement=get_object_or_404(announcement_query)
+        avatar=request.GET.get('avatar','')
+        if kind == 'reads' and avatar.isdigit():
+            senior=get_object_or_404(
+                Senior.objects.filter(
+                    pk=avatar,
+                    announcement_reads__announcement=announcement,
+                ).distinct()
+            )
+            if not senior.profile_picture:
+                raise Http404
+            response=FileResponse(
+                senior.profile_picture.open('rb'),
+                content_type=mimetypes.guess_type(senior.profile_picture.name)[0] or 'application/octet-stream',
+            )
+            response['Cache-Control']='private, max-age=300'
+            return response
         q=request.GET.get('q','')[:200].strip()
         list_q=request.GET.get('list_q','')[:200].strip()
         list_page=request.GET.get('list_page','')[:20]
@@ -253,8 +402,10 @@ class RecordDetailView(AccountView):
             ).order_by('senior__full_name','senior__senior_id')
         base=reverse('osca:records',args=[kind])
         detail=reverse('osca:record_detail',args=[kind,announcement.pk])
+        result=page(request,records)
         return render(request,'osca/record_detail.html',{
-            'announcement':announcement,'page_obj':page(request,records),'kind':kind,'q':q,
+            'announcement':announcement,'page_obj':result,'kind':kind,'q':q,
+            'result_count':result.paginator.count,
             'list_q':list_q,'list_page':list_page,
             'back_url':base+('?' + urlencode(list_params) if list_params else ''),
             'clear_url':detail+('?' + urlencode(detail_params) if detail_params else ''),

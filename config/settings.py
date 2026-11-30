@@ -54,6 +54,18 @@ SENIOR_ID_PATTERN = r"^\d{5}$"
 HELP_DESK_NUMBER = config("HELP_DESK_NUMBER", default="09XX-XXX-XXXX (placeholder)")
 INITIAL_SENIOR_PASSWORD = config("INITIAL_SENIOR_PASSWORD", default="")
 DEMO_PASSWORD = config("DEMO_PASSWORD", default="ChangeMe123!")
+# SMS delivery is opt-in. Credentials are read only by the backend and are
+# deliberately unused while SMS_ENABLED is false.
+SMS_PROVIDER = config("SMS_PROVIDER", default="textbee")
+SMS_ENABLED = config("SMS_ENABLED", default=False, cast=bool)
+TEXTBEE_API_KEY = config("TEXTBEE_API_KEY", default="")
+TEXTBEE_DEVICE_ID = config("TEXTBEE_DEVICE_ID", default="")
+TEXTBEE_BASE_URL = config(
+    "TEXTBEE_BASE_URL", default="https://api.textbee.dev/api/v1"
+).rstrip("/")
+SMS_REQUEST_TIMEOUT_SECONDS = config(
+    "SMS_REQUEST_TIMEOUT_SECONDS", default=10, cast=int
+)
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Manila"
 USE_I18N = True

@@ -1,7 +1,9 @@
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
+from django.http import JsonResponse
 from django.shortcuts import redirect
+from django.template.loader import render_to_string
 from django.urls import reverse_lazy
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -72,22 +74,36 @@ class DashboardView(OSCAMemberRequiredMixin, TemplateView):
             Announcement.objects.filter(removed_at__isnull=True)
             if can_view_posts else Announcement.objects.none()
         )
-        context.update(announcement_insights(
+        insight_context = announcement_insights(
             posts, self.request.GET.get("insight"),
             seniors=user.has_perm("accounts.view_senior"),
             reads=user.has_perm("announcements.view_announcementread"),
             inclusions=can_view_inclusions,
-        ))
+        )
+        context.update(insight_context)
         search = self.request.GET.get("q", "")[:200].strip()
         sort = self.request.GET.get("sort", "newest")
+        status = self.request.GET.get("status", "all")
+        valid_statuses = {
+            "all", Announcement.WorkflowState.PUBLISHED,
+            Announcement.WorkflowState.DRAFT, Announcement.WorkflowState.ARCHIVED,
+        }
+        if status not in valid_statuses:
+            status = "all"
         ordering = {"newest": ("-publish_date", "-pk"), "oldest": ("publish_date", "pk"), "title": ("title", "-pk")}
         if sort not in ordering:
             sort = "newest"
+        status_counts = {
+            state: total for state, total in posts.values_list("workflow_state")
+            .annotate(total=Count("pk"))
+        }
         rows = posts.select_related("benefit")
         if can_view_inclusions:
             rows = rows.annotate(beneficiary_count=Count("inclusion_records"))
         if search:
             rows = rows.filter(Q(title__icontains=search) | Q(benefit__name__icontains=search) | Q(body__icontains=search))
+        if status != "all":
+            rows = rows.filter(workflow_state=status)
         page_obj = Paginator(rows.order_by(*ordering[sort]), 10).get_page(
             self.request.GET.get("page")
         )
@@ -95,8 +111,46 @@ class DashboardView(OSCAMemberRequiredMixin, TemplateView):
             post.removal_version = post.updated_at.isoformat()
         context.update({
             "page_obj": page_obj,
-            "search": search, "sort": sort, "can_view_posts": can_view_posts,
+            "search": search, "sort": sort, "status_filter": status,
+            "published_count": status_counts.get(Announcement.WorkflowState.PUBLISHED, 0),
+            "draft_count": status_counts.get(Announcement.WorkflowState.DRAFT, 0),
+            "archived_count": status_counts.get(Announcement.WorkflowState.ARCHIVED, 0),
+            "can_view_posts": can_view_posts,
             "can_view_inclusions": can_view_inclusions,
             "role_names": "Administrator" if user.is_superuser else ", ".join(user.groups.filter(name__in=ROLES).values_list("name", flat=True)),
         })
         return context
+
+
+@method_decorator(never_cache, name="dispatch")
+class AnnouncementInsightsView(OSCAMemberRequiredMixin, TemplateView):
+    """Return the selected announcement's Insights fragment for progressive enhancement."""
+
+    def get(self, request, *args, **kwargs):
+        user = request.user
+        if not user.has_perm("announcements.view_announcement"):
+            return JsonResponse(
+                {"error": "You do not have permission to view announcement insights."},
+                status=403,
+            )
+        posts = Announcement.objects.filter(removed_at__isnull=True)
+        context = announcement_insights(
+            posts,
+            request.GET.get("insight"),
+            seniors=user.has_perm("accounts.view_senior"),
+            reads=user.has_perm("announcements.view_announcementread"),
+            inclusions=user.has_perm("announcements.view_inclusionrecord"),
+        )
+        selected = context["selected_post"]
+        return JsonResponse({
+            "html": render_to_string(
+                "osca/components/insight_content.html",
+                context,
+                request=request,
+            ),
+            "selected_id": selected.pk if selected else None,
+            "selected_label": (
+                f"{selected.title} · {selected.get_workflow_state_display()}"
+                if selected else "Latest published announcement"
+            ),
+        })

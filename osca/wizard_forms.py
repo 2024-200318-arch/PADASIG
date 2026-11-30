@@ -18,7 +18,8 @@ class DraftForm(AnnouncementAdminForm):
             **{name: forms.TimeInput(format="%H:%M", attrs={"type": "time"}) for name in ("payout_start_time", "payout_end_time")},
         }
 
-    def __init__(self, *args, complete=False, **kwargs):
+    def __init__(self, *args, complete=False, strict_payout=False, **kwargs):
+        self.strict_payout = strict_payout
         super().__init__(*args, **kwargs)
         self.fields['body'].required = complete
         self.fields['title'].label = 'Announcement title'
@@ -28,3 +29,15 @@ class DraftForm(AnnouncementAdminForm):
         self.fields['body'].label = 'Announcement content'
         self.fields['publish_date'].label = 'Publication date'
         self.fields['show_list_to_seniors'].label = 'Show the redacted PDF to seniors'
+
+    def clean(self):
+        cleaned = super().clean()
+        instance = self.instance
+        for name in ("payout_date", "payout_start_time", "payout_end_time", "venue", "amount"):
+            if name in cleaned:
+                setattr(instance, name, cleaned[name])
+        errors = instance.payout_validation_errors(require_complete=self.strict_payout)
+        for field, message in errors.items():
+            if field not in self.errors:
+                self.add_error(field, message)
+        return cleaned

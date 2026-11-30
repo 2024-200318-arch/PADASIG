@@ -345,6 +345,11 @@ class AnnouncementAuditLogAdmin(ReadOnlyAdmin):
 
 @admin.register(AnnouncementNotificationDispatch)
 class AnnouncementNotificationDispatchAdmin(ReadOnlyAdmin):
-    list_display = ["announcement", "channel", "recorded_by", "created_at"]
-    list_filter = ["channel", "created_at"]
-    search_fields = ["announcement__title", "recorded_by__username"]
+    list_display = [
+        "announcement", "mode", "status", "recipient_count",
+        "provider_batch_id", "recorded_by", "created_at",
+    ]
+    list_filter = ["mode", "status", "channel", "created_at"]
+    search_fields = [
+        "announcement__title", "provider_batch_id", "recorded_by__username"
+    ]

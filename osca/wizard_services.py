@@ -47,6 +47,43 @@ def requirement_rows(post):
     return rows
 
 
+def workflow_step_states(post):
+    """Derive progress from saved data, never from browser visit history."""
+    states = {str(number): 'pending' for number in range(1, 7)}
+    reached = 0
+    if post.pk:
+        for metadata in post.audit_logs.values_list('metadata', flat=True):
+            try:
+                reached = max(reached, int((metadata or {}).get('step', 0)))
+            except (TypeError, ValueError):
+                continue
+    if post.title.strip() and post.body.strip() and post.publish_date:
+        states['1'] = 'completed'
+    payout_values = (
+        post.payout_date, post.payout_start_time, post.payout_end_time,
+        (post.venue or '').strip(), post.amount,
+    )
+    has_payout = any(value not in (None, '') for value in payout_values)
+    if reached >= 2 and not has_payout:
+        states['2'] = 'skipped'
+    elif has_payout and not post.payout_validation_errors(require_complete=True):
+        states['2'] = 'completed'
+    if any((post.required_documents.strip(), post.proxy_requirements.strip(), post.help_desk_note.strip())):
+        states['3'] = 'completed'
+    elif reached >= 3:
+        states['3'] = 'skipped'
+    if any((post.list_file, post.pdf_file, post.show_list_to_seniors)):
+        states['4'] = 'completed'
+    elif reached >= 4:
+        states['4'] = 'skipped'
+    batch = post.sms_batch if post.pk and hasattr(post, 'sms_batch') else None
+    if batch and batch.enabled and batch.message.strip():
+        states['5'] = 'completed'
+    elif reached >= 5:
+        states['5'] = 'skipped'
+    return states
+
+
 def _requirements(data, files, post, actor):
     try:
         rows = json.loads(data.get('requirements', '[]'))
@@ -119,8 +156,13 @@ def save_draft(request, post_id=None):
             data = request.POST.copy()
             if not data.get('publish_date') and not post_id and data.get('action') == 'save':
                 data['publish_date'] = timezone.localdate().isoformat()
-            complete = data.get('action') == 'validate' or (data.get('action') == 'next' and data.get('step') == '1')
-            form = DraftForm(data, request.FILES, instance=post, request=request, complete=complete)
+            action, current_step = data.get('action'), data.get('step')
+            complete = action == 'validate' or (action == 'next' and current_step == '1')
+            strict_payout = action == 'validate' or (action == 'next' and current_step == '2')
+            form = DraftForm(
+                data, request.FILES, instance=post, request=request,
+                complete=complete, strict_payout=strict_payout,
+            )
             if not form.is_valid():
                 raise DraftInvalid(dict(form.errors), form.validation_report_token)
             rows = _requirements(data, request.FILES, post, actor)
@@ -174,8 +216,9 @@ def save_draft(request, post_id=None):
             }
             metadata = {
                 'step': data.get('step', '1'),
-                'sms_simulation_enabled': sms_batch.enabled,
-                'sms_simulation_recipients': sum(sms_counts.values()),
+                'sms_enabled': sms_batch.enabled,
+                'sms_mode': sms_batch.mode,
+                'sms_recipients': sum(sms_counts.values()),
             }
             if key:
                 metadata['creation_key'] = key

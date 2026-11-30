@@ -17,11 +17,12 @@ from django.views.decorators.cache import never_cache
 from announcements.forms import REPORT_SESSION_KEY, store_validation_report
 from announcements.models import Announcement, AnnouncementAuditLog, AnnouncementSMSRecipient
 from announcements.sms import sms_payload
+from announcements.dispatch import queue_sms_dispatch
 from announcements.services import publication_summary, publish_announcement, create_announcement_revision, archive_announcement, remove_announcement
 from .access import OSCAMemberRequiredMixin
 from .views import DashboardView
 from .wizard_forms import DraftForm
-from .wizard_services import require_permission, save_draft, requirement_rows, creation_token, DraftConflict, DraftInvalid
+from .wizard_services import require_permission, save_draft, requirement_rows, workflow_step_states, creation_token, DraftConflict, DraftInvalid
 
 
 def file_urls(post):
@@ -68,6 +69,7 @@ class WizardView(AnnouncementView):
             'files': file_urls(post) if pk else {},
             'creation_token': creation_token(request.user) if not pk else '',
             'sms': sms_response(post),
+            'step_states': workflow_step_states(post),
         }
         return render(request, 'osca/wizard.html', {'form': DraftForm(instance=post), 'announcement': post, 'initial': initial,
             'steps': [(1,'Announcement'),(2,'Payout Details'),(3,'Requirements'),(4,'Beneficiaries List'),(5,'SMS Batch'),(6,'Validation')]})
@@ -93,7 +95,8 @@ class SaveDraftView(AnnouncementView):
                     'edit_url': reverse('osca:announcement_edit', args=[post.pk]),
                     'publish_url': reverse('osca:announcement_publish', args=[post.pk]),
                     'publish_date': post.publish_date.isoformat(),
-                    'sms': sms_response(post)}
+                    'sms': sms_response(post),
+                    'step_states': workflow_step_states(post)}
         if request.POST.get('action') == 'validate':
             context = review_context(request, post)
             AnnouncementAuditLog.objects.create(announcement=post, actor=request.user, action='previewed', revision_number=post.revision_number, metadata={'valid': context['valid'], 'beneficiary_count': context['summary']['beneficiary_count']})
@@ -247,7 +250,12 @@ class PublishView(AnnouncementView):
                 post = self.get_post(request, pk, 'publish_announcement', lock=True)
                 if token != {'id': pk, 'version': post.updated_at.isoformat(), 'actor': request.user.pk} or request.POST.get('confirm') != 'yes':
                     raise ValidationError('Review the latest saved version and confirm publication.')
-                publish_announcement(post, request.user)
+                published = publish_announcement(post, request.user)
+                queue_sms_dispatch(
+                    published,
+                    request.user,
+                    confirmed=request.POST.get('sms_confirm') == 'yes',
+                )
         except (signing.BadSignature, ValidationError) as error:
             return JsonResponse({'errors': {'__all__': error.messages if isinstance(error, ValidationError) else ['Review expired. Validate the announcement again.']}}, status=409)
         return JsonResponse({'url': reverse('osca:announcement_detail', args=[pk])})

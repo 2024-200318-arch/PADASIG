@@ -1,1 +1,80 @@
-{% extends 'osca/account_base.html' %}{% block account_content %}<h1>Activity Logs</h1><p class="muted">Read-only account history grouped by senior. Counts reflect the selected filters.</p><form method="get">{{ form.non_field_errors }}<div class="activity-filters">{% for field in form %}{% include 'osca/components/wizard_field.html' %}{% endfor %}</div><button class="button secondary">Apply filters</button> <a href="{% url 'osca:activity' %}">Clear filters</a></form><div class="table-scroll" tabindex="0" role="region" aria-label="Activity by senior"><table><thead><tr><th>Senior ID</th><th>Full name</th><th>Total activities</th><th>Last activity</th></tr></thead><tbody>{% for record in page_obj %}<tr><td>{{ record.senior__senior_id }}</td><th><a href="{% url 'osca:senior_detail' record.senior_id %}?tab=activity">{{ record.senior__full_name }}</a></th><td>{{ record.total }}</td><td>{{ record.last_activity|date:'M j, Y, g:i A' }}</td></tr>{% empty %}<tr><td colspan="4">No activities match your filters.</td></tr>{% endfor %}</tbody></table></div>{% include 'osca/components/pagination.html' %}{% endblock %}
+{% extends 'osca/account_base.html' %}
+{% block body_class %}activity-logs-page{% endblock %}
+{% block account_content %}
+<header class="activity-page-heading">
+  <h1>Activity Logs</h1>
+  <p>Read-only account history grouped by senior. Counts reflect the selected filters.</p>
+</header>
+
+<form class="activity-filter-panel" method="get" aria-label="Filter activity logs">
+  {{ form.non_field_errors }}
+  <div class="activity-filter-grid">
+    <div class="activity-filter-field activity-search-field">
+      <label for="id_q">{{ form.q.label }}</label>
+      <div class="activity-control-wrap">
+        <input type="search" name="q" value="{{ form.q.value|default_if_none:'' }}" maxlength="200" placeholder="Search by ID or name" id="id_q">
+        <span class="activity-search-icon" aria-hidden="true">{% include 'osca/components/icon.html' with name='search' %}</span>
+      </div>
+      {% if form.q.errors %}<div class="activity-field-error">{{ form.q.errors }}</div>{% endif %}
+    </div>
+    <div class="activity-filter-field">
+      <label for="{{ form.action.id_for_label }}">{{ form.action.label }}</label>
+      {{ form.action }}
+      {% if form.action.errors %}<div class="activity-field-error">{{ form.action.errors }}</div>{% endif %}
+    </div>
+    <div class="activity-filter-field">
+      <label for="{{ form.start.id_for_label }}">{{ form.start.label }}</label>
+      {{ form.start }}
+      {% if form.start.errors %}<div class="activity-field-error">{{ form.start.errors }}</div>{% endif %}
+    </div>
+    <div class="activity-filter-field">
+      <label for="{{ form.end.id_for_label }}">{{ form.end.label }}</label>
+      {{ form.end }}
+      {% if form.end.errors %}<div class="activity-field-error">{{ form.end.errors }}</div>{% endif %}
+    </div>
+  </div>
+  <div class="activity-filter-actions">
+    <button class="activity-apply-button" type="submit">Apply filters</button>
+    <a class="activity-clear-button" href="{% url 'osca:activity' %}">Clear filters</a>
+    {# Total activities summary deferred; needs a view aggregate. #}
+    <p class="activity-result-summary">Showing <strong>{{ page_obj.paginator.count }}</strong> senior{{ page_obj.paginator.count|pluralize }}</p>
+  </div>
+</form>
+
+<div class="activity-table-region" tabindex="0" role="region" aria-label="Activity by senior">
+  <table class="activity-results-table">
+    <thead>
+      <tr>
+        <th scope="col">Senior ID</th>
+        <th scope="col">Full name</th>
+        <th scope="col" class="activity-count-heading">Total activities</th>
+        <th scope="col">Last activity</th>
+        <th scope="col" class="activity-chevron-heading"><span class="sr-only">Open senior activity</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for record in page_obj %}
+      <tr class="activity-result-row">
+        <td class="activity-senior-id">{{ record.senior__senior_id }}</td>
+        <th scope="row" class="activity-senior-name">
+          <a href="{% url 'osca:senior_detail' record.senior_id %}?tab=activity">{{ record.senior__full_name }}</a>
+        </th>
+        <td class="activity-count-cell"><span class="activity-count-pill">{{ record.total }}</span></td>
+        <td class="activity-last-cell">
+          <time datetime="{{ record.last_activity|date:'c' }}"><span>{{ record.last_activity|date:'M j, Y' }}</span><small>{{ record.last_activity|date:'g:i A' }}</small></time>
+        </td>
+        <td class="activity-chevron-cell" aria-hidden="true"><span class="activity-chevron-icon"></span></td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td class="activity-empty-cell" colspan="5">
+          <p>No activity found for these filters.</p>
+          <a class="activity-clear-button" href="{% url 'osca:activity' %}">Clear filters</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include 'osca/components/pagination.html' %}
+{% endblock %}

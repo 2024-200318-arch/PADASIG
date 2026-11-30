@@ -1,0 +1,17 @@
+{% load account_ui %}
+<div class="senior-form-field{% if field.errors %} has-error{% endif %}{% if field.field.disabled %} is-disabled{% endif %}">
+  <label for="{{ field.id_for_label }}">
+    <span>{{ field.label }}</span>
+    {% if field.field.required %}<span class="sr-only"> (required)</span>{% else %}<span class="field-optional" data-copy-en="Optional" data-copy-fil="Opsyonal">Optional</span>{% endif %}
+  </label>
+  <div class="senior-control-wrap{% if field.field.widget.input_type == 'select' %} is-select{% endif %}">
+    {{ field|accessible_widget }}
+    {% if field.field.disabled %}<span class="field-lock" aria-hidden="true">{% include 'osca/components/icon.html' with name='lock' %}</span>{% endif %}
+  </div>
+  {% if field.help_text %}<p class="field-help" id="{{ field.id_for_label }}-help">{{ field.help_text }}</p>{% endif %}
+  {% if field.errors %}
+    <div class="senior-field-errors" id="{{ field.id_for_label }}-error">
+      {% for error in field.errors %}<p><span aria-hidden="true">{% include 'osca/components/icon.html' with name='alert' %}</span>{{ error }}</p>{% endfor %}
+    </div>
+  {% endif %}
+</div>

@@ -1,5 +1,79 @@
-{% extends 'osca/account_base.html' %}{% block title %}Senior Accounts | PADASIG OSCA{% endblock %}{% block account_content %}
-<header class="section-heading"><div><h1>Senior Accounts</h1><p class="muted">Maintain account information and access.</p></div><a class="button primary" href="{% url 'osca:senior_create' %}">Add Senior</a></header>
-<dl class="account-summary"><div><dt>Total</dt><dd>{{ total }}</dd></div><div><dt>Active</dt><dd>{{ active }}</dd></div><div><dt>Pending setup</dt><dd>{{ pending }}</dd></div><div><dt>Inactive</dt><dd>{{ inactive }}</dd></div></dl>
-<form method="get" class="table-controls"><div><label for="search">Senior ID or full name</label><input id="search" name="q" value="{{ q }}" type="search"></div><div><label for="state">Status</label><select name="state" id="state"><option value="">All accounts</option value="active" {% if state == 'active' %}selected{% endif %}>Active</option><option value="pending" {% if state == 'pending' %}selected{% endif %}>Pending setup</option><option value="inactive" {% if state == 'inactive' %}selected{% endif %}>Inactive</option></select></div><button class="button secondary">Apply</button></form>
-<div class="table-scroll" role="region" tabindex="0" aria-label="Senior accounts"><table><thead><tr><th>Senior ID</th><th>Full name</th><th>Barangay</th><th>Status</th><th>Action</th></tr></thead><tbody>{% for senior in page_obj %}<tr><td>{{ senior.senior_id }}</td><th scope="row"><a href="{% url 'osca:senior_detail' senior.pk %}">{{ senior.full_name }}</a></th><td>{{ senior.barangay|default:'Not provided' }}</td><td>{{ senior.state }}</td><td><a href="{% url 'osca:senior_edit' senior.pk %}">Edit</a></td></tr>{% empty %}<tr><td colspan="5">No senior accounts match your selection.</td></tr>{% endfor %}</tbody></table></div>{% include 'osca/components/pagination.html' %}{% endblock %}
+{% extends 'osca/account_base.html' %}
+{% block title %}Senior accounts | PADASIG OSCA{% endblock %}
+{% block body_class %}senior-accounts-page{% endblock %}
+{% block workspace_topbar %}<p class="dashboard-greeting">Welcome back, {{ user.get_short_name|default:user.get_username }} · Administrator</p>{% endblock %}
+{% block account_content %}
+<header class="senior-page-heading">
+  <div>
+    <h1 data-copy-en="Senior accounts" data-copy-fil="Mga account ng senior">Senior accounts</h1>
+    <p data-copy-en="Maintain account information and access." data-copy-fil="Panatilihin ang impormasyon at access ng account.">Maintain account information and access.</p>
+  </div>
+  <a class="senior-add-button" href="{% url 'osca:senior_create' %}">{% include 'osca/components/icon.html' with name='plus' %}<span data-copy-en="Add senior" data-copy-fil="Magdagdag ng senior">Add senior</span></a>
+</header>
+
+<nav class="senior-status-grid" aria-label="Filter senior accounts by status">
+  <a class="senior-status-card{% if not state %} is-selected{% endif %}" href="?q={{ q|urlencode }}"{% if not state %} aria-current="true"{% endif %} aria-label="Total, {{ total }} accounts" data-aria-en="Total, {{ total }} account{{ total|pluralize }}" data-aria-fil="Kabuuan, {{ total }} account">
+    <span class="senior-status-label" data-copy-en="Total" data-copy-fil="Kabuuan">Total</span>
+    <span class="senior-status-bottom"><strong>{{ total }}</strong><small data-copy-en="All accounts" data-copy-fil="Lahat ng account">All accounts</small></span>
+  </a>
+  <a class="senior-status-card{% if state == 'active' %} is-selected{% endif %}" href="?q={{ q|urlencode }}&amp;state=active"{% if state == 'active' %} aria-current="true"{% endif %} aria-label="Active, {{ active }} accounts" data-aria-en="Active, {{ active }} account{{ active|pluralize }}" data-aria-fil="Aktibo, {{ active }} account">
+    <span class="senior-status-label"><span class="status-dot is-active" aria-hidden="true"></span><span data-copy-en="Active" data-copy-fil="Aktibo">Active</span></span>
+    <span class="senior-status-bottom"><strong>{{ active }}</strong><small>{% if shares.active == None %}—{% else %}{{ shares.active }}% <span data-copy-en="of total" data-copy-fil="ng kabuuan">of total</span>{% endif %}</small></span>
+  </a>
+  <a class="senior-status-card{% if state == 'pending' %} is-selected{% endif %}" href="?q={{ q|urlencode }}&amp;state=pending"{% if state == 'pending' %} aria-current="true"{% endif %} aria-label="Pending setup, {{ pending }} accounts" data-aria-en="Pending setup, {{ pending }} account{{ pending|pluralize }}" data-aria-fil="Nakabinbing setup, {{ pending }} account">
+    <span class="senior-status-label"><span class="status-dot is-pending" aria-hidden="true"></span><span data-copy-en="Pending setup" data-copy-fil="Nakabinbing setup">Pending setup</span></span>
+    <span class="senior-status-bottom"><strong>{{ pending }}</strong><small>{% if shares.pending == None %}—{% else %}{{ shares.pending }}% <span data-copy-en="of total" data-copy-fil="ng kabuuan">of total</span>{% endif %}</small></span>
+  </a>
+  <a class="senior-status-card{% if state == 'inactive' %} is-selected{% endif %}" href="?q={{ q|urlencode }}&amp;state=inactive"{% if state == 'inactive' %} aria-current="true"{% endif %} aria-label="Inactive, {{ inactive }} accounts" data-aria-en="Inactive, {{ inactive }} account{{ inactive|pluralize }}" data-aria-fil="Hindi aktibo, {{ inactive }} account">
+    <span class="senior-status-label"><span class="status-dot is-inactive" aria-hidden="true"></span><span data-copy-en="Inactive" data-copy-fil="Hindi aktibo">Inactive</span></span>
+    <span class="senior-status-bottom"><strong>{{ inactive }}</strong><small>{% if shares.inactive == None %}—{% else %}{{ shares.inactive }}% <span data-copy-en="of total" data-copy-fil="ng kabuuan">of total</span>{% endif %}</small></span>
+  </a>
+</nav>
+
+<section class="senior-table-card" aria-labelledby="senior-table-title">
+  <h2 id="senior-table-title" class="sr-only">Senior accounts</h2>
+  <div class="senior-table-toolbar">
+    <form method="get" class="reads-search senior-search" data-debounced-search>
+      {% if state %}<input type="hidden" name="state" value="{{ state }}">{% endif %}
+      <label class="sr-only" for="senior-search" data-copy-en="Search by senior ID or full name" data-copy-fil="Hanapin ang Senior ID o buong pangalan">Search by senior ID or full name</label>
+      <span class="reads-search-icon" aria-hidden="true">{% include 'osca/components/icon.html' with name='search' %}</span>
+      <input id="senior-search" type="search" name="q" value="{{ q }}" maxlength="200" placeholder="Search by senior ID or full name" data-placeholder-en="Search by senior ID or full name" data-placeholder-fil="Hanapin ang Senior ID o buong pangalan">
+      <button class="reads-search-clear" type="button" data-search-clear{% if not q %} hidden{% endif %} aria-label="Clear search">×</button>
+    </form>
+    <p class="reads-result-count" aria-live="polite" data-account-count="{{ result_count }}">{{ result_count }} account{{ result_count|pluralize }}</p>
+  </div>
+
+  {% if result_count %}
+  <div class="senior-table-region">
+    <table class="senior-accounts-table">
+      <caption class="sr-only">Senior accounts</caption>
+      <thead><tr><th scope="col" data-copy-en="Senior ID" data-copy-fil="Senior ID">Senior ID</th><th scope="col" data-copy-en="Full name" data-copy-fil="Buong pangalan">Full name</th><th scope="col" data-copy-en="Barangay" data-copy-fil="Barangay">Barangay</th><th scope="col" data-copy-en="Status" data-copy-fil="Katayuan">Status</th><th scope="col" data-copy-en="Action" data-copy-fil="Aksyon">Action</th></tr></thead>
+      <tbody>{% for senior in page_obj %}
+        <tr{% if senior.state_key == 'inactive' %} class="is-inactive"{% endif %}>
+          <td class="senior-id-cell" data-label="Senior ID">{{ senior.senior_id }}</td>
+          <th class="senior-name-cell" scope="row" data-label="Full name"><div class="senior-name-content"><span class="senior-avatar" aria-hidden="true">{% if senior.display_initials %}{{ senior.display_initials }}{% else %}{% include 'osca/components/icon.html' with name='user' %}{% endif %}</span><a href="{% url 'osca:senior_detail' senior.pk %}" title="{{ senior.full_name }}">{{ senior.full_name }}</a></div></th>
+          <td class="senior-barangay-cell{% if not senior.barangay %} is-missing{% endif %}" data-label="Barangay">{% if senior.barangay %}{{ senior.barangay }}{% else %}<span data-copy-en="Not provided" data-copy-fil="Hindi ibinigay">Not provided</span>{% endif %}</td>
+          <td class="senior-state-cell" data-label="Status"><span class="senior-state-pill is-{{ senior.state_key }}"><span aria-hidden="true"></span><span data-copy-en="{{ senior.state }}" data-copy-fil="{% if senior.state_key == 'active' %}Aktibo{% elif senior.state_key == 'pending' %}Nakabinbing setup{% else %}Hindi aktibo{% endif %}">{{ senior.state }}</span></span></td>
+          <td class="senior-action-cell" data-label="Action"><a class="senior-edit-button" href="{% url 'osca:senior_edit' senior.pk %}" aria-label="Edit {{ senior.full_name }}">{% include 'osca/components/icon.html' with name='pencil' %}<span data-copy-en="Edit" data-copy-fil="I-edit">Edit</span></a></td>
+        </tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+  {% include 'osca/components/record_pagination.html' %}
+  {% else %}
+  <div class="senior-empty-state">
+    {% if total == 0 %}
+      <h2 data-copy-en="No senior accounts yet." data-copy-fil="Wala pang account ng senior.">No senior accounts yet.</h2>
+      <p data-copy-en="Add a senior to create the first account." data-copy-fil="Magdagdag ng senior upang gawin ang unang account.">Add a senior to create the first account.</p>
+      <a class="button primary" href="{% url 'osca:senior_create' %}" data-copy-en="Add senior" data-copy-fil="Magdagdag ng senior">Add senior</a>
+    {% elif q %}
+      <h2 data-copy-en="No accounts match your search." data-copy-fil="Walang account na tumutugma sa paghahanap.">No accounts match your search.</h2>
+      <a class="button secondary" href="{% url 'osca:seniors' %}" data-copy-en="Clear filters" data-copy-fil="I-clear ang mga filter">Clear filters</a>
+    {% else %}
+      <h2>{% if state == 'active' %}<span data-copy-en="No active accounts." data-copy-fil="Walang aktibong account.">No active accounts.</span>{% elif state == 'pending' %}<span data-copy-en="No pending setup accounts." data-copy-fil="Walang account na nakabinbing setup.">No pending setup accounts.</span>{% else %}<span data-copy-en="No inactive accounts." data-copy-fil="Walang hindi aktibong account.">No inactive accounts.</span>{% endif %}</h2>
+      <a class="button secondary" href="{% url 'osca:seniors' %}" data-copy-en="Clear filters" data-copy-fil="I-clear ang mga filter">Clear filters</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

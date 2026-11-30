@@ -1,7 +1,7 @@
 from accounts.administration import ensure_administrator
 from datetime import timedelta
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -120,13 +120,114 @@ class OSCAFoundationTests(TestCase):
         self.assertEqual(response.context["total_posts"], 3)
         self.assertEqual(response.context["registered_seniors"], 1)
         self.assertEqual(response.context["insight_metrics"][0]["percent"], 100)
-        self.assertIsNone(response.context["insight_metrics"][1]["value"])
-        self.assertEqual(response.context["insight_metrics"][2]["percent"], 100)
+        self.assertEqual(response.context["insight_metrics"][1]["percent"], 100)
+        self.assertIsNone(response.context["insight_metrics"][2]["value"])
         response = self.client.get(self.dashboard_url, {"q": "Older", "sort": "oldest", "insight": older.pk})
         self.assertEqual(response.context["selected_post"], older)
         self.assertEqual(list(response.context["page_obj"]), [older])
         self.assertEqual(response.context["insight_metrics"][0]["value"], 0)
         self.assertIn("no-store", response["Cache-Control"])
+
+    def test_dashboard_status_filters_and_redesigned_controls(self):
+        published = self.post("Published dashboard post")
+        draft = self.post("Draft dashboard post", is_published=False)
+        archived = self.post(
+            "Archived dashboard post",
+            is_published=False,
+            workflow_state=Announcement.WorkflowState.ARCHIVED,
+        )
+        self.client.force_login(self.administrator)
+
+        response = self.client.get(self.dashboard_url, {"status": "draft"})
+
+        self.assertEqual(list(response.context["page_obj"]), [draft])
+        self.assertEqual(response.context["published_count"], 1)
+        self.assertEqual(response.context["draft_count"], 1)
+        self.assertEqual(response.context["archived_count"], 1)
+        self.assertContains(response, "New announcement")
+        self.assertContains(response, 'data-auto-submit')
+        self.assertContains(response, "Not tracked yet")
+        self.assertContains(response, 'class="dashboard-layout"')
+        self.assertContains(response, 'class="panel dashboard-kpi"', count=2)
+        self.assertNotContains(response, "Read by seniors")
+        self.assertNotContains(response, "Update insights")
+        self.assertNotContains(response, ">Benefits</th>")
+
+        response = self.client.get(self.dashboard_url, {"status": "unsupported"})
+        self.assertEqual(response.context["status_filter"], "all")
+        self.assertCountEqual(list(response.context["page_obj"]), [published, draft, archived])
+
+    def test_insights_card_reuses_selected_poster_and_renders_static_activity_rings(self):
+        post = self.post("Poster-backed insight", photo="announcement_photos/2026/11/poster.png")
+        AnnouncementRead.objects.create(announcement=post, senior=self.senior)
+        InclusionRecord.objects.create(announcement=post, senior=self.senior, updated_by=self.administrator)
+        self.client.force_login(self.administrator)
+
+        response = self.client.get(self.dashboard_url, {"insight": post.pk})
+
+        self.assertContains(response, reverse("osca:announcement_file", args=[post.pk, "photo"]))
+        self.assertContains(response, 'class="insight-rings"')
+        self.assertContains(response, 'pathLength="100"', count=6)
+        self.assertContains(response, 'activity-ring-progress--reads')
+        self.assertContains(response, 'activity-ring-progress--inclusion')
+        self.assertContains(response, 'class="activity-ring-no-data"')
+        self.assertContains(response, 'data-insight-endpoint="{}"'.format(
+            reverse("osca:announcement_insights")
+        ))
+        self.assertContains(response, 'data-insight-ring="reads"')
+        self.assertContains(response, 'data-insight-percent="reads"')
+        self.assertContains(response, 'Poster for Poster-backed insight')
+        self.assertContains(response, 'viewBox="0 0 144 144"')
+        self.assertContains(response, 'class="insight-picker-control"')
+        self.assertContains(response, 'class="insight-meta"')
+        self.assertContains(response, "Announcement reads")
+        self.assertContains(response, "Inclusion status")
+        self.assertContains(response, "SMS dispatch")
+        self.assertNotContains(response, '<progress')
+
+    def test_zero_percent_insight_has_no_round_capped_progress_dot(self):
+        post = self.post("Zero progress")
+        self.client.force_login(self.administrator)
+
+        response = self.client.get(self.dashboard_url, {"insight": post.pk})
+
+        self.assertNotContains(response, 'activity-ring-progress--reads')
+        self.assertNotContains(response, 'activity-ring-progress--inclusion')
+        self.assertContains(response, 'class="activity-ring-no-data"')
+
+    def test_insights_fragment_returns_selected_live_data_and_enforces_permission(self):
+        selected = self.post("Async insights selection")
+        AnnouncementRead.objects.create(announcement=selected, senior=self.senior)
+        InclusionRecord.objects.create(
+            announcement=selected,
+            senior=self.senior,
+            updated_by=self.administrator,
+        )
+        endpoint = reverse("osca:announcement_insights")
+        self.client.force_login(self.administrator)
+
+        response = self.client.get(
+            endpoint,
+            {"insight": selected.pk},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["selected_id"], selected.pk)
+        self.assertEqual(payload["selected_label"], "Async insights selection · Published")
+        self.assertIn('data-selected-id="{}"'.format(selected.pk), payload["html"])
+        self.assertIn('data-percent="100.0"', payload["html"])
+        self.assertIn("no-store", response["Cache-Control"])
+
+        view_permission = Permission.objects.get(
+            content_type__app_label="announcements",
+            codename="view_announcement",
+        )
+        self.administrator_group.permissions.remove(view_permission)
+        self.client.force_login(self.publisher)
+        denied = self.client.get(endpoint, {"insight": selected.pk})
+        self.assertEqual(denied.status_code, 403)
 
     def test_empty_results_and_zero_denominators(self):
         self.senior.delete()

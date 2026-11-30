@@ -5,6 +5,7 @@
   const state = JSON.parse(document.querySelector('#wizard-initial').textContent);
   const $ = (s, root = document) => root.querySelector(s);
   let step = 1, reached = 1, generation = 0, dirty = false, saving = null, bypass = false, leaveAction = null, reviewToken = '', smsPage = 1, smsSearchTimer = null;
+  let stepStates = state.step_states || {};
   const status = $('#save-status'), errors = $('#wizard-errors'), dialog = $('#leave-dialog');
   function changed(event) {
     if (event && event.target.closest('#publish-controls')) return;
@@ -40,6 +41,18 @@
     $('#sms-total').textContent = summary.total || 0;
     $('#sms-valid').textContent = summary.valid || 0;
     $('#sms-invalid').textContent = summary.invalid || 0;
+    const live = payload.mode === 'live';
+    $('#sms-mode-badge').textContent = payload.mode_label || (live ? 'Live Mode' : 'Simulation Mode');
+    $('#sms-mode-notice').innerHTML = live
+      ? '<strong>Live mode is available.</strong> Messages are queued only after publication and a separate SMS confirmation.'
+      : '<strong>No messages will be sent.</strong> Simulation records are kept separate from live delivery analytics.';
+    $('#sms-provider').textContent = live ? `${payload.provider || 'TextBee'} · live` : `${payload.provider || 'TextBee'} · disabled`;
+    $('#sms-dispatch-schedule').textContent = live ? 'After publication confirmation' : 'Simulation record on publication';
+    $('#sms-preview-mode').textContent = live ? 'Live Mode · Preview only' : 'Simulation Mode · Nothing will be sent';
+    if ($('#sms-live-confirm-row')) {
+      $('#sms-live-confirm-row').hidden = !(live && payload.enabled);
+      if (!(live && payload.enabled)) $('#sms-live-confirm').checked = false;
+    }
     updateSMSMetrics();
   }
   function renderRecipients(result) {
@@ -78,30 +91,67 @@
     }
     loadRecipients(1);
   }
-  function fail(data, statusMessage = 'Changes not saved') {
+  function clearFieldError(field) {
+    const wrapper = field?.closest('.wizard-field');
+    if (!wrapper) return;
+    wrapper.classList.remove('is-invalid', 'shake-invalid');
+    field.removeAttribute('aria-invalid');
+    const message = $('.field-error[data-error]', wrapper);
+    if (message) { message.textContent = ''; message.hidden = true; field.removeAttribute('aria-describedby'); }
+  }
+  function payoutErrors(strict) {
+    const names = ['payout_date', 'payout_start_time', 'payout_end_time', 'venue', 'amount'];
+    const values = Object.fromEntries(names.map(name => [name, form.elements[name].value.trim()]));
+    const result = {}, hasPayout = names.some(name => values[name] !== '');
+    if (values.amount !== '' && (!Number.isFinite(Number(values.amount)) || Number(values.amount) < 0)) result.amount = ['Enter a valid non-negative amount.'];
+    if (values.payout_start_time && !values.payout_end_time) result.payout_end_time = ['Please enter the payout end time.'];
+    else if (values.payout_end_time && !values.payout_start_time) result.payout_start_time = ['Please enter the payout start time.'];
+    else if (values.payout_start_time && values.payout_end_time && values.payout_end_time <= values.payout_start_time) result.payout_end_time = ['Payout end time must be later than the start time.'];
+    if (strict && hasPayout) {
+      const required = {payout_date: 'Please select the payout date.', payout_start_time: 'Please enter the payout start time.', payout_end_time: 'Please enter the payout end time.', venue: 'Please enter the payout venue.'};
+      Object.entries(required).forEach(([name, message]) => { if (!values[name] && !result[name]) result[name] = [message]; });
+    }
+    return result;
+  }
+  function fail(data, statusMessage = 'Changes not saved', animate = false) {
     errors.replaceChildren(); errors.hidden = false;
-    document.querySelectorAll('.field-error[data-error]').forEach(message => { message.textContent = ''; });
+    document.querySelectorAll('.wizard-field').forEach(wrapper => clearFieldError($('input,select,textarea', wrapper)));
+    let firstInvalid = null;
     Object.entries(data.errors || {__all__: ['Unable to save. Please try again.']}).forEach(([field, messages]) => {
       const p = document.createElement('p'); p.textContent = (field === '__all__' ? '' : field.replaceAll('_', ' ') + ': ') + messages.join(' '); errors.append(p);
       const inline = [...document.querySelectorAll('.field-error[data-error]')]
         .find(message => message.dataset.error === field);
-      if (inline) inline.textContent = messages.join(' ');
+      if (inline) {
+        const wrapper = inline.closest('.wizard-field'), control = $('input,select,textarea', wrapper);
+        inline.textContent = messages.join(' '); inline.hidden = false; wrapper.classList.add('is-invalid');
+        control.setAttribute('aria-invalid', 'true'); control.setAttribute('aria-describedby', inline.id);
+        if (animate) { wrapper.classList.remove('shake-invalid'); void wrapper.offsetWidth; wrapper.classList.add('shake-invalid'); }
+        firstInvalid ||= control;
+      }
     });
     if (data.report_url) { const a = document.createElement('a'); a.href = data.report_url; a.textContent = 'Download validation error report'; a.target = '_blank'; errors.append(a); }
-    status.textContent = statusMessage; errors.focus();
+    status.textContent = statusMessage;
+    if (firstInvalid) {
+      const invalidStep = firstInvalid.closest('[data-step]');
+      if (invalidStep && invalidStep.hidden) showStep(Number(invalidStep.dataset.step), false);
+      firstInvalid.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+      firstInvalid.focus({preventScroll: true});
+    }
+    else errors.focus();
   }
-  function showStep(target) {
+  function showStep(target, focusHeading = true) {
     step = target; reached = Math.max(reached, step);
     document.querySelectorAll('[data-step]').forEach(el => el.hidden = Number(el.dataset.step) !== step);
     document.querySelectorAll('[data-step-indicator]').forEach(el => {
-      const n = Number(el.dataset.stepIndicator); el.classList.toggle('active', n === step); el.classList.toggle('complete', n < step);
+      const n = Number(el.dataset.stepIndicator), savedState = stepStates[String(n)] || 'pending';
+      el.classList.toggle('active', n === step); el.classList.toggle('complete', n !== step && savedState === 'completed'); el.classList.toggle('skipped', n !== step && savedState === 'skipped');
       $('button', el).disabled = n > reached; $('button', el).setAttribute('aria-current', n === step ? 'step' : 'false');
-      $('.step-state', el).textContent = n === step ? 'In progress' : n < step ? 'Completed' : 'Pending';
+      $('.step-state', el).textContent = n === step ? 'In progress' : savedState === 'completed' ? 'Completed' : savedState === 'skipped' ? 'Optional' : 'Pending';
     });
     $('#wizard-back').disabled = step === 1; $('#wizard-next').hidden = step === 6;
     $('#wizard-next').textContent = step === 5 ? 'Next: Validation' : 'Next';
     $('#wizard-skip').hidden = ![2,3,4].includes(step) || Boolean(form.elements.benefit.value);
-    $(`[data-step="${step}"] h2`).focus();
+    if (focusHeading) $(`[data-step="${step}"] h2`).focus();
     if (step === 5) prepareSMS();
   }
   function request(url, data) {
@@ -169,17 +219,21 @@
   $('#sms-preview-done').addEventListener('click', () => smsPreviewDialog.close());
   smsPreviewDialog.addEventListener('click', event => { if (event.target === smsPreviewDialog) smsPreviewDialog.close(); });
   document.querySelectorAll('[data-add]').forEach(button => button.addEventListener('click', () => { $('.requirement-text', addRow({audience: button.dataset.add})).focus(); changed(); }));
-  form.addEventListener('input', changed); form.addEventListener('change', changed); form.addEventListener('submit', e => e.preventDefault());
+  form.addEventListener('input', event => { clearFieldError(event.target); changed(event); });
+  form.addEventListener('change', event => { clearFieldError(event.target); changed(event); });
+  form.addEventListener('submit', e => e.preventDefault());
   const rows = () => [...document.querySelectorAll('.requirement-row')].map(row => ({key: row.dataset.key, audience: row.dataset.audience, text: $('.requirement-text', row).value, reference_id: row.referenceId, remove_image: $('.upload', row).dataset.removed === 'true'}));
-  async function save(action = 'save') {
-    if (saving) { if (!await saving) return false; return save(action); }
+  async function save(action = 'save', explicit = false) {
+    if (saving) { if (!await saving) return false; return save(action, explicit); }
     if ([...form.querySelectorAll('input[type=file]')].some(input => !input.validity.valid)) { fail({errors: {files: ['Fix the highlighted file errors before saving.']}}); return false; }
+    const localPayoutErrors = payoutErrors(action === 'validate' || (action === 'next' && step === 2));
+    if (Object.keys(localPayoutErrors).length) { fail({errors: localPayoutErrors}, 'Changes not saved', explicit); return false; }
     const snapshot = generation, uploads = [...form.querySelectorAll('input[type=file]')].map(input => [input, input.files[0]]);
     const data = new FormData(form); data.set('requirements', JSON.stringify(rows())); data.set('action', action); data.set('step', String(step)); data.set('version', state.version); data.set('creation_token', state.creation_token);
     status.textContent = 'Saving...'; errors.hidden = true;
     saving = (async () => {
       try {
-        const result = await request(state.save_url, data); Object.assign(state, result); history.replaceState(null, '', result.edit_url);
+        const result = await request(state.save_url, data); Object.assign(state, result); stepStates = result.step_states || stepStates; history.replaceState(null, '', result.edit_url);
         uploads.forEach(([input, file]) => { if (file && input.files[0] === file) input.value = ''; });
         result.requirements.forEach(data => { const row = [...document.querySelectorAll('.requirement-row')].find(r => r.dataset.key === data.key); if (row) { row.referenceId = data.reference_id; const box = $('.upload', row); if (snapshot === generation) box.dataset.removed = 'false'; storedFile(box, data.url ? {url: data.url} : null); } });
         document.querySelectorAll('[data-upload]').forEach(box => { if (snapshot === generation) { box.dataset.removed = 'false'; $('input[type=hidden]', box).value = ''; } storedFile(box, result.files[box.dataset.upload]); });
@@ -188,9 +242,9 @@
         applySMS(result.sms, !dirty);
         if (step >= 5) loadRecipients(1);
         if (result.beneficiary_count !== null && result.beneficiary_count !== undefined) $('#beneficiary-status').textContent = `${result.beneficiary_count} registered beneficiaries validated. No inclusion records are changed until publication.`;
-        if (result.review_html && !dirty) { $('#review-content').innerHTML = result.review_html; reviewToken = result.review_token; if ($('#publish-controls')) { $('#publish-controls').hidden = !result.valid; $('#publish-confirm').checked = false; } }
+        if (result.review_html && !dirty) { $('#review-content').innerHTML = result.review_html; reviewToken = result.review_token; if ($('#publish-controls')) { $('#publish-controls').hidden = !result.valid; $('#publish-confirm').checked = false; $('#sms-live-confirm').checked = false; applySMS(result.sms); } }
         return !dirty;
-      } catch (error) { fail(error); return false; }
+      } catch (error) { fail(error, 'Changes not saved', explicit); return false; }
       finally { saving = null; }
     })();
     return saving;
@@ -203,19 +257,20 @@
       return;
     }
     navigating = true;
-    try { const action = target === 6 ? 'validate' : 'next'; if (!await save(action)) return; showStep(target); }
+    try { const action = target === 6 ? 'validate' : 'next'; if (!await save(action, true)) return; showStep(target); }
     finally { navigating = false; }
   }
   document.querySelectorAll('[data-step-target]').forEach(button => button.addEventListener('click', () => navigate(Number(button.dataset.stepTarget))));
   $('#wizard-next').onclick = () => navigate(step + 1); $('#wizard-skip').onclick = () => navigate(step + 1); $('#wizard-back').onclick = () => navigate(step - 1);
-  $('#wizard-save').onclick = () => save(step === 6 ? 'validate' : 'save');
+  $('#wizard-save').onclick = () => save(step === 6 ? 'validate' : 'save', true);
   form.elements.benefit.addEventListener('change', () => showStep(step));
   setInterval(() => { if (dirty && !saving && !dialog.open && !navigating && form.elements.title.value.trim()) save(); }, 30000);
   function tryLeave(action) { if (!dirty && !saving) { bypass = true; action(); return; } leaveAction = action; if (!dialog.open) dialog.showModal(); }
   $('#wizard-cancel').onclick = () => tryLeave(() => location.assign(state.exit_url));
-  $('#continue-editing').onclick = () => dialog.close();
+  $('#leave-close').onclick = () => dialog.close();
+  dialog.addEventListener('cancel', event => { event.preventDefault(); dialog.close(); });
   $('#discard-exit').onclick = async () => { if (saving) await saving; bypass = true; dirty = false; dialog.close(); leaveAction(); };
-  $('#save-exit').onclick = async () => { if (await save()) { bypass = true; dialog.close(); leaveAction(); } else dialog.close(); };
+  $('#save-exit').onclick = async () => { if (await save('save', true)) { bypass = true; dialog.close(); leaveAction(); } };
   document.addEventListener('click', e => {
     const link = e.target.closest('a[href]'); if (!link || bypass || link.target === '_blank' || link.hasAttribute('download') || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     if (new URL(link.href).origin !== location.origin || link.getAttribute('href').startsWith('#')) return;
@@ -224,11 +279,12 @@
   document.addEventListener('submit', e => { if (e.target !== form && !bypass && (dirty || saving)) { e.preventDefault(); const target = e.target, submitter = e.submitter; tryLeave(() => target.requestSubmit(submitter)); } });
   window.addEventListener('beforeunload', e => { if (!bypass && (dirty || saving)) { e.preventDefault(); e.returnValue = ''; } });
   if ($('#publish-button')) $('#publish-button').onclick = async () => {
-    if (dirty || saving || !reviewToken || !$('#publish-confirm').checked) { fail({errors: {__all__: ['Validate the saved announcement and check the publication confirmation.']}}, 'Publication not started'); return; }
+    const liveSMS = state.sms?.mode === 'live' && state.sms?.enabled;
+    if (dirty || saving || !reviewToken || !$('#publish-confirm').checked || (liveSMS && !$('#sms-live-confirm').checked)) { fail({errors: {__all__: [liveSMS ? 'Validate the saved announcement and check both publication and live SMS confirmations.' : 'Validate the saved announcement and check the publication confirmation.']}}, 'Publication not started'); return; }
     const button = $('#publish-button'), label = button.textContent; button.disabled = true; button.setAttribute('aria-busy', 'true'); button.textContent = 'Publishing...'; status.textContent = 'Publishing announcement...';
-    const data = new FormData(); data.set('csrfmiddlewaretoken', form.elements.csrfmiddlewaretoken.value); data.set('review_token', reviewToken); data.set('confirm', 'yes');
+    const data = new FormData(); data.set('csrfmiddlewaretoken', form.elements.csrfmiddlewaretoken.value); data.set('review_token', reviewToken); data.set('confirm', 'yes'); if (liveSMS) data.set('sms_confirm', 'yes');
     try { const result = await request(state.publish_url, data); bypass = true; location.assign(result.url); }
     catch (error) { fail(error, 'Publication failed; draft remains saved'); button.disabled = false; button.removeAttribute('aria-busy'); button.textContent = label; }
   };
-  showStep(1);
+  showStep(1, false);
 })();

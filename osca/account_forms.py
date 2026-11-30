@@ -15,6 +15,21 @@ class SeniorRecordForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for name in ['date_of_birth','barangay','address_details']:
             self.fields[name].required = True
+        widget_attrs = {
+            'senior_id': {'autocomplete': 'off', 'inputmode': 'numeric'},
+            'full_name': {'autocomplete': 'name'},
+            'date_of_birth': {'autocomplete': 'bday'},
+            'barangay': {'autocomplete': 'address-level3'},
+            'address_details': {'autocomplete': 'street-address'},
+            'email': {'autocomplete': 'email', 'placeholder': 'name@example.com'},
+            'mobile_number': {
+                'autocomplete': 'tel',
+                'inputmode': 'tel',
+                'placeholder': '09XX-XXX-XXXX',
+            },
+        }
+        for name, attrs in widget_attrs.items():
+            self.fields[name].widget.attrs.update(attrs)
         if self.instance.pk:
             self.fields['email'].initial = self.instance.user.email
             self.fields['senior_id'].disabled = True

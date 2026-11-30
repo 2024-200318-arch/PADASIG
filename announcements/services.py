@@ -244,6 +244,8 @@ def publication_summary(announcement):
         validation_errors.append("An announcement title is required.")
     if not announcement.body.strip():
         validation_errors.append("Announcement content is required before publication.")
+    payout_errors = announcement.payout_validation_errors(require_complete=True)
+    validation_errors.extend(payout_errors.values())
     try:
         announcement.full_clean()
     except ValidationError as error:
@@ -366,6 +368,18 @@ def remove_announcement(announcement, actor):
     announcement.removed_at = removed_at
     announcement.removed_by = actor
     announcement.save(update_fields=["removed_at", "removed_by", "updated_at"])
+    # A queued provider request is safe to cancel. Submitted requests are kept
+    # as historical evidence because the provider may already be processing them.
+    announcement.notification_dispatches.filter(
+        channel=AnnouncementNotificationDispatch.CHANNEL_SMS,
+        status=AnnouncementNotificationDispatch.Status.QUEUED,
+    ).update(
+        status=AnnouncementNotificationDispatch.Status.CANCELLED,
+        error_code="announcement_removed",
+        error_message="The announcement was removed before dispatch.",
+        completed_at=removed_at,
+        updated_at=removed_at,
+    )
     AnnouncementAuditLog.objects.create(
         announcement=announcement,
         actor=actor,
@@ -381,7 +395,7 @@ def remove_announcement(announcement, actor):
 
 @transaction.atomic
 def record_sms_dispatch(announcement, actor):
-    """Record the one permitted SMS dispatch; actual SMS delivery is out of scope."""
+    """Legacy manual dispatch marker retained for existing administrative flows."""
     _require_permission(actor, "send_announcement_sms")
     announcement = Announcement.objects.select_for_update().get(pk=announcement.pk)
     if announcement.removed_at:
@@ -393,6 +407,9 @@ def record_sms_dispatch(announcement, actor):
             announcement=announcement,
             channel=AnnouncementNotificationDispatch.CHANNEL_SMS,
             recorded_by=actor,
+            mode=AnnouncementNotificationDispatch.MODE_LIVE,
+            status=AnnouncementNotificationDispatch.Status.SUBMITTED,
+            provider="legacy",
         )
     except IntegrityError as error:
         raise ValidationError(

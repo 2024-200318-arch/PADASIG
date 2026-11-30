@@ -1,40 +1,34 @@
 {% extends 'osca/account_base.html' %}
+{% block body_class %}{% if kind == 'reads' %}announcement-reader-detail-page{% endif %}{% endblock %}
 {% block account_content %}
-<a class="record-back" href="{{ back_url }}">Back to {% if kind == 'inclusions' %}Inclusion Records{% else %}Announcement Reads{% endif %}</a>
-<header class="record-page-heading record-detail-heading">
-  <div>
+{% if kind == 'reads' %}
+<header class="record-page-heading record-detail-heading reads-detail-heading">
+  <div class="page-heading-cluster">{% include 'osca/components/back_button.html' with back_href=back_url back_label='Back to Announcement reads' back_label_fil='Bumalik sa mga basa ng anunsyo' %}<div>
+    <p class="read-card-revision" data-copy-en="REVISION {{ announcement.revision_number }}" data-copy-fil="REBISYON {{ announcement.revision_number }}">REVISION {{ announcement.revision_number }}</p>
     <h1>{{ announcement.title }}</h1>
-    <p class="muted">Revision {{ announcement.revision_number }} · Published {{ announcement.publish_date|date:'M j, Y' }}</p>
-  </div>
+    <p class="muted"><span data-copy-en="Published" data-copy-fil="Inilathala">Published</span> {{ announcement.publish_date|date:'M j, Y' }}</p>
+  </div></div>
 </header>
-<form class="table-controls record-search" method="get">
-  <input type="hidden" name="list_q" value="{{ list_q }}">
-  <input type="hidden" name="list_page" value="{{ list_page }}">
-  <div class="search-field">
-    <label for="record-search">Senior ID or full name</label>
-    <input type="search" name="q" id="record-search" value="{{ q }}" placeholder="Search within this announcement" maxlength="200">
-  </div>
-  <div class="search-actions">
-    <button class="button secondary">Search</button>
-    {% if q %}<a class="button secondary" href="{{ clear_url }}">Clear search</a>{% endif %}
-  </div>
-</form>
-<div class="table-scroll" tabindex="0" role="region" aria-label="{% if kind == 'inclusions' %}Included seniors{% else %}Seniors who read this announcement{% endif %}">
-  <table>
-    <thead><tr><th scope="col">Senior ID</th><th scope="col">Full Name</th>{% if kind == 'inclusions' %}<th scope="col">Inclusion Status</th><th scope="col">Recorded Date/Time</th>{% else %}<th scope="col">Read Date/Time</th>{% endif %}</tr></thead>
-    <tbody>
-      {% for record in page_obj %}
-      <tr>
-        <td>{{ record.senior__senior_id }}</td>
-        <th scope="row"><a href="{% url 'osca:senior_detail' record.senior_id %}">{{ record.senior__full_name }}</a></th>
-        {% if kind == 'inclusions' %}<td><span class="record-status">Included</span></td>{% endif %}
-        <td>{{ record.recorded_at|date:'M j, Y, g:i A' }}</td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="{% if kind == 'inclusions' %}4{% else %}3{% endif %}" class="empty">{% if q %}No seniors match “{{ q }}” in this announcement.{% elif kind == 'inclusions' %}No included seniors are recorded for this announcement.{% else %}No seniors have read this announcement yet.{% endif %}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<div class="reader-detail-toolbar">
+  <form class="record-search reads-search" method="get" data-debounced-search>
+    <input type="hidden" name="list_q" value="{{ list_q }}"><input type="hidden" name="list_page" value="{{ list_page }}">
+    <label class="sr-only" for="record-search">Senior ID or full name</label>
+    <span class="reads-search-icon">{% include 'osca/components/icon.html' with name='search' %}</span>
+    <input type="search" name="q" id="record-search" value="{{ q }}" placeholder="Senior ID or full name" data-placeholder-en="Senior ID or full name" data-placeholder-fil="Senior ID o buong pangalan" maxlength="200" autocomplete="off">
+    <button class="reads-search-clear" type="button" data-search-clear aria-label="Clear search" {% if not q %}hidden{% endif %}>×</button>
+  </form>
+  <p class="reads-result-count" data-reader-count="{{ result_count }}">{{ result_count }} reader{{ result_count|pluralize }}</p>
 </div>
+<div class="table-scroll reader-detail-table" tabindex="0" role="region" aria-label="Seniors who read this announcement">
+  <table><thead><tr><th scope="col">Senior ID</th><th scope="col">Full Name</th><th scope="col">Read Date/Time</th></tr></thead><tbody>
+  {% for record in page_obj %}<tr><td data-label="Senior ID">{{ record.senior__senior_id|default:'—' }}</td><th scope="row" data-label="Full Name">{% if record.senior_id %}<a href="{% url 'osca:senior_detail' record.senior_id %}">{{ record.senior__full_name }}</a>{% else %}Deleted senior{% endif %}</th><td data-label="Read Date/Time"><time datetime="{{ record.recorded_at|date:'c' }}">{{ record.recorded_at|date:'M j, Y, g:i A' }}</time></td></tr>{% empty %}<tr><td colspan="3" class="empty">{% if q %}No seniors match “{{ q }}” in this announcement.{% else %}No seniors have read this announcement yet.{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+{% include 'osca/components/record_pagination.html' %}
+{% else %}
+<header class="record-page-heading record-detail-heading"><div class="page-heading-cluster">{% include 'osca/components/back_button.html' with back_href=back_url back_label='Back to Inclusion Records' back_label_fil='Bumalik sa mga tala ng pagsasama' %}<div><h1>{{ announcement.title }}</h1><p class="muted">Revision {{ announcement.revision_number }} · Published {{ announcement.publish_date|date:'M j, Y' }}</p></div></div></header>
+<form class="table-controls record-search" method="get"><input type="hidden" name="list_q" value="{{ list_q }}"><input type="hidden" name="list_page" value="{{ list_page }}"><div class="search-field"><label for="record-search">Senior ID or full name</label><input type="search" name="q" id="record-search" value="{{ q }}" placeholder="Search within this announcement" maxlength="200"></div><div class="search-actions"><button class="button secondary">Search</button>{% if q %}<a class="button secondary" href="{{ clear_url }}">Clear search</a>{% endif %}</div></form>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Included seniors"><table><thead><tr><th scope="col">Senior ID</th><th scope="col">Full Name</th><th scope="col">Inclusion Status</th><th scope="col">Recorded Date/Time</th></tr></thead><tbody>{% for record in page_obj %}<tr><td>{{ record.senior__senior_id|default:'—' }}</td><th scope="row">{% if record.senior_id %}<a href="{% url 'osca:senior_detail' record.senior_id %}">{{ record.senior__full_name }}</a>{% else %}Deleted senior{% endif %}</th><td><span class="record-status">Included</span></td><td>{{ record.recorded_at|date:'M j, Y, g:i A' }}</td></tr>{% empty %}<tr><td colspan="4" class="empty">{% if q %}No seniors match “{{ q }}” in this announcement.{% else %}No included seniors are recorded for this announcement.{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 {% include 'osca/components/pagination.html' %}
+{% endif %}
 {% endblock %}

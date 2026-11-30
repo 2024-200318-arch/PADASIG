@@ -1,5 +1,4 @@
 (() => {
-  const THEME_KEY = 'padasig-osca-theme';
   const LANGUAGE_KEY = 'padasig-osca-language';
   const root = document.documentElement;
 
@@ -9,11 +8,7 @@
   const safeWrite = (key, value) => {
     try { localStorage.setItem(key, value); } catch (_) { /* Preferences remain session-local. */ }
   };
-  const systemDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-  const initialTheme = safeRead(THEME_KEY) || (systemDark ? 'dark' : 'light');
   const initialLanguage = safeRead(LANGUAGE_KEY) === 'fil' ? 'fil' : 'en';
-  root.dataset.oscaLoginTheme = initialTheme;
-  root.style.colorScheme = initialTheme;
   root.lang = initialLanguage === 'fil' ? 'fil' : 'en';
 
   const copy = {
@@ -49,7 +44,7 @@
 
     const updateThemeLabel = () => {
       if (!themeButton) return;
-      const isDark = root.dataset.oscaLoginTheme === 'dark';
+      const isDark = root.dataset.oscaTheme === 'dark';
       themeButton.setAttribute('aria-label', copy[language][isDark ? 'lightMode' : 'darkMode']);
     };
 
@@ -89,13 +84,7 @@
       options[focusIndex]?.focus();
     };
 
-    themeButton?.addEventListener('click', () => {
-      const nextTheme = root.dataset.oscaLoginTheme === 'dark' ? 'light' : 'dark';
-      root.dataset.oscaLoginTheme = nextTheme;
-      root.style.colorScheme = nextTheme;
-      safeWrite(THEME_KEY, nextTheme);
-      updateThemeLabel();
-    });
+    document.addEventListener('osca:themechange', updateThemeLabel);
 
     trigger?.addEventListener('click', () => {
       if (menu.hidden) openMenu(Math.max(0, options.findIndex((option) => option.dataset.languageOption === language)));

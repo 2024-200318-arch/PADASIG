@@ -254,13 +254,13 @@ class AdministrativeWorkflowTests(TestCase):
         self.assertEqual(response.context["registered_seniors"], 2)
         metrics = response.context["insight_metrics"]
         self.assertEqual(metrics[0]["percent"], 50)
-        self.assertIsNone(metrics[1]["value"])
-        self.assertEqual(metrics[2]["percent"], 100)
+        self.assertEqual(metrics[1]["percent"], 100)
+        self.assertIsNone(metrics[2]["value"])
         response = self.client.get(url, {"insight": draft.pk, "q": "Unpublished", "o": "1"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["selected_post"], draft)
         self.assertEqual(response.context["cl"].result_count, 1)
-        self.assertEqual(response.context["insight_metrics"][2]["value"], 0)
+        self.assertEqual(response.context["insight_metrics"][1]["value"], 0)
 
     def test_workspace_empty_database_and_permissions(self):
         self.editor.groups.add(ensure_administrator())

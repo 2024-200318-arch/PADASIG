@@ -1,37 +1,78 @@
 {% extends 'osca/account_base.html' %}
+{% load static %}
+{% block body_class %}{% if kind == 'reads' %}announcement-reads-page{% endif %}{% endblock %}
 {% block account_content %}
-<header class="record-page-heading">
+{% if kind == 'reads' %}
+<header class="record-page-heading reads-page-heading">
   <div>
-    <h1>{% if kind == 'inclusions' %}Inclusion Records{% else %}Announcement Reads{% endif %}</h1>
-    <p class="muted">Read-only history grouped by announcement and revision.</p>
+    <h1 data-copy-en="Announcement reads" data-copy-fil="Mga basa ng anunsyo">Announcement reads</h1>
+    <p class="muted" data-copy-en="Read-only history, grouped by announcement and revision." data-copy-fil="Kasaysayang mababasa lamang, pinangkat ayon sa anunsyo at rebisyon.">Read-only history, grouped by announcement and revision.</p>
   </div>
 </header>
-<form class="table-controls record-search" method="get">
-  <div class="search-field">
-    <label for="record-search">Announcement title</label>
-    <input type="search" name="q" id="record-search" value="{{ q }}" placeholder="Search announcement titles" maxlength="200">
-  </div>
-  <div class="search-actions">
-    <button class="button secondary">Search</button>
-    {% if q %}<a class="button secondary" href="{% url 'osca:records' kind %}">Clear search</a>{% endif %}
-  </div>
-</form>
-<div class="table-scroll" tabindex="0" role="region" aria-label="{% if kind == 'inclusions' %}Inclusion records{% else %}Announcement reads{% endif %} grouped by announcement">
-  <table>
-    <caption class="sr-only">Records are ordered by publication date, newest first. Each revision is listed separately.</caption>
-    <thead><tr><th scope="col">Announcement Title</th>{% if kind == 'inclusions' %}<th scope="col">Date</th><th scope="col">Total Included Beneficiaries</th>{% else %}<th scope="col">Latest Read Date/Time</th><th scope="col">Total Unique Readers</th>{% endif %}</tr></thead>
-    <tbody>
-      {% for announcement in page_obj %}
-      <tr>
-        <th scope="row"><a class="record-title-link" href="{% url 'osca:record_detail' kind announcement.pk %}?list_q={{ q|urlencode }}&amp;list_page={{ list_page }}">{{ announcement.title }} <span>v{{ announcement.revision_number }}</span></a></th>
-        <td>{% if kind == 'inclusions' %}{{ announcement.publish_date|date:'M j, Y' }}{% else %}{{ announcement.latest_record|date:'M j, Y, g:i A' }}{% endif %}</td>
-        <td class="numeric-cell">{{ announcement.total_records }}</td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="3" class="empty">{% if q %}No announcements match “{{ q }}”.{% elif kind == 'inclusions' %}No announcements have inclusion records yet.{% else %}No announcement reads have been recorded yet.{% endif %}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<div class="reads-toolbar">
+  <form class="record-search reads-search" method="get" data-debounced-search>
+    <label class="sr-only" for="record-search">Announcement title</label>
+    <span class="reads-search-icon">{% include 'osca/components/icon.html' with name='search' %}</span>
+    <input type="search" name="q" id="record-search" value="{{ q }}" placeholder="Search announcement titles" data-placeholder-en="Search announcement titles" data-placeholder-fil="Hanapin ang pamagat ng anunsyo" maxlength="200" autocomplete="off">
+    <button class="reads-search-clear" type="button" data-search-clear aria-label="Clear search" {% if not q %}hidden{% endif %}>×</button>
+  </form>
+  <p class="reads-result-count" data-record-count="{{ result_count }}">{{ result_count }} announcement{{ result_count|pluralize }}</p>
 </div>
+{% if page_obj %}
+<div class="announcement-read-grid" role="list" aria-label="Announcement revisions">
+  {% for announcement in page_obj %}
+  <article class="announcement-read-card{% if not announcement.total_records %} is-unread{% endif %}" role="listitem">
+    <div class="read-card-poster" style="--poster-edge:{{ announcement.poster_meta.edge }};--poster-bottom:{{ announcement.poster_meta.bottom }}">
+      <div class="read-card-image-zone{% if announcement.poster_meta.is_wide %} is-wide{% endif %}{% if not announcement.poster_url %} is-failed{% endif %}" data-read-poster-frame>
+        {% if announcement.poster_url %}<img src="{{ announcement.poster_url }}" width="{{ announcement.poster_meta.width }}" height="{{ announcement.poster_meta.height }}" loading="lazy" decoding="async" alt="Poster for {{ announcement.title }}, revision {{ announcement.revision_number }}" data-read-poster>{% endif %}
+        <span class="read-card-poster-fallback" aria-hidden="true">{% include 'osca/components/icon.html' with name='document' %}</span>
+      </div>
+      <div class="read-card-fade" aria-hidden="true"></div>
+    </div>
+    <div class="read-card-body">
+      <p class="read-card-revision" data-copy-en="REVISION {{ announcement.revision_number }}" data-copy-fil="REBISYON {{ announcement.revision_number }}">REVISION {{ announcement.revision_number }}</p>
+      <h2 title="{{ announcement.title }}">{{ announcement.title }}</h2>
+      <p class="read-card-meta">
+        <span aria-hidden="true">{% include 'osca/components/icon.html' with name='history' %}</span>
+        {% if announcement.latest_record %}<span><span data-copy-en="Last read" data-copy-fil="Huling binasa">Last read</span> · <time datetime="{{ announcement.latest_record|date:'c' }}">{{ announcement.latest_record|date:'M j, Y, g:i A' }}</time></span>{% else %}<span data-copy-en="Not read yet" data-copy-fil="Hindi pa nababasa">Not read yet</span>{% endif %}
+      </p>
+      <div class="read-card-divider" aria-hidden="true"></div>
+      <div class="read-card-readers">
+        <span class="read-card-reader-label" data-copy-en="Read by" data-copy-fil="Binasa ng">Read by</span>
+        {% if announcement.total_records %}
+        <div class="reader-avatar-stack" role="img" aria-label="Read by {{ announcement.total_records }} unique senior{{ announcement.total_records|pluralize }}">
+          {% if announcement.total_records > 4 %}
+            {% for senior in announcement.recent_readers|slice:':3' %}<span class="reader-avatar" aria-hidden="true">{% if senior.avatar_url %}<img src="{{ senior.avatar_url }}" alt="" loading="lazy" decoding="async">{% else %}{% include 'osca/components/icon.html' with name='user' %}{% endif %}</span>{% endfor %}
+            <span class="reader-avatar reader-avatar-overflow" aria-hidden="true">+{{ announcement.total_records|add:'-3' }}</span>
+          {% else %}
+            {% for senior in announcement.recent_readers %}<span class="reader-avatar" aria-hidden="true">{% if senior.avatar_url %}<img src="{{ senior.avatar_url }}" alt="" loading="lazy" decoding="async">{% else %}{% include 'osca/components/icon.html' with name='user' %}{% endif %}</span>{% endfor %}
+          {% endif %}
+        </div>
+        {% else %}
+        <span class="reader-empty-avatar" aria-hidden="true">{% include 'osca/components/icon.html' with name='user' %}</span>
+        <span class="reader-empty-copy" data-copy-en="No readers yet" data-copy-fil="Wala pang nagbasa">No readers yet</span>
+        {% endif %}
+      </div>
+      {% if announcement.total_records %}
+      <a class="read-card-action" href="{% url 'osca:record_detail' kind announcement.pk %}?list_q={{ q|urlencode }}&amp;list_page={{ list_page }}" aria-label="See readers of {{ announcement.title }}, revision {{ announcement.revision_number }}">{% include 'osca/components/icon.html' with name='eye' %}<span data-copy-en="See readers" data-copy-fil="Tingnan ang mga nagbasa">See readers</span></a>
+      {% else %}
+      <span class="read-card-action is-disabled" aria-disabled="true">{% include 'osca/components/icon.html' with name='eye' %}<span data-copy-en="See readers" data-copy-fil="Tingnan ang mga nagbasa">See readers</span></span>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<section class="record-empty-state" aria-live="polite">
+  {% if q %}<h2>No announcements match “{{ q }}”</h2><p>Try another title or clear the current search.</p><a class="button secondary" href="{% url 'osca:records' kind %}">Clear search</a>
+  {% else %}<h2>No announcements have been read yet.</h2><p>New announcement revisions will appear here even before their first read.</p>{% endif %}
+</section>
+{% endif %}
+{% include 'osca/components/record_pagination.html' %}
+{% else %}
+<header class="record-page-heading"><div><h1>Inclusion Records</h1><p class="muted">Read-only history grouped by announcement and revision.</p></div></header>
+<form class="table-controls record-search" method="get"><div class="search-field"><label for="record-search">Announcement title</label><input type="search" name="q" id="record-search" value="{{ q }}" placeholder="Search announcement titles" maxlength="200"></div><div class="search-actions"><button class="button secondary">Search</button>{% if q %}<a class="button secondary" href="{% url 'osca:records' kind %}">Clear search</a>{% endif %}</div></form>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Inclusion records grouped by announcement"><table><caption class="sr-only">Records are ordered by publication date, newest first. Each revision is listed separately.</caption><thead><tr><th scope="col">Announcement Title</th><th scope="col">Date</th><th scope="col">Total Included Beneficiaries</th></tr></thead><tbody>{% for announcement in page_obj %}<tr><th scope="row"><a class="record-title-link" href="{% url 'osca:record_detail' kind announcement.pk %}?list_q={{ q|urlencode }}&amp;list_page={{ list_page }}">{{ announcement.title }} <span>v{{ announcement.revision_number }}</span></a></th><td>{{ announcement.publish_date|date:'M j, Y' }}</td><td class="numeric-cell">{{ announcement.total_records }}</td></tr>{% empty %}<tr><td colspan="3" class="empty">{% if q %}No announcements match “{{ q }}”.{% else %}No announcements have inclusion records yet.{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 {% include 'osca/components/pagination.html' %}
+{% endif %}
 {% endblock %}

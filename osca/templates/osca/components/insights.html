@@ -1,8 +1,19 @@
-<section class="panel insights" aria-labelledby="insights-title"><h2 id="insights-title">Insights</h2><p class="muted">Current announcement snapshot</p>
-{% if can_view_posts %}
-<form method="get" class="insight-selector"><input type="hidden" name="q" value="{{ search }}"><input type="hidden" name="sort" value="{{ sort }}"><label for="insight-post">Announcement</label><select name="insight" id="insight-post"><option value="">Latest published announcement</option>{% for post in insight_posts %}<option value="{{ post.pk }}" {% if selected_post.pk == post.pk %}selected{% endif %}>{{ post.title }} — {{ post.get_workflow_state_display }}</option>{% endfor %}</select><button class="button secondary" type="submit">Update insights</button></form>
-{% if not selected_post %}<p class="notice">No published announcement yet.</p>{% endif %}
-<svg class="rings" viewBox="0 0 220 220" aria-hidden="true">{% for metric in insight_metrics %}<circle cx="110" cy="110" r="{{ metric.radius }}" fill="none" stroke="#e6edf5" stroke-width="15"/><circle class="progress-ring" cx="110" cy="110" r="{{ metric.radius }}" fill="none" stroke="{{ metric.color }}" stroke-width="15" pathLength="100" stroke-dasharray="100" stroke-dashoffset="{{ metric.offset }}" data-percent="{{ metric.percent }}" transform="rotate(-90 110 110)"/>{% endfor %}</svg>
-{% for metric in insight_metrics %}<div class="metric"><span class="metric-dot" style="background:{{ metric.color }}" aria-hidden="true"></span><div><h3>{{ metric.label }}</h3>{% if metric.value != None %}<p>{{ metric.value }} of {{ metric.total }} registered seniors</p>{% else %}<p>{{ metric.reason }}</p>{% endif %}</div><strong>{% if metric.value != None %}{{ metric.percent }}%{% else %}Unavailable{% endif %}</strong></div>{% endfor %}
-{% else %}<p class="notice">Announcement insights require view permission.</p>{% endif %}
-</section>
+<aside class="panel insights dashboard-insights" aria-labelledby="insights-title">
+  {% if can_view_posts %}
+  <form method="get" class="insight-selector" data-insight-form data-insight-endpoint="{% url 'osca:announcement_insights' %}">
+    <input type="hidden" name="q" value="{{ search }}">
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <input type="hidden" name="status" value="{{ status_filter }}">
+    <label class="sr-only" for="insight-post">Announcement</label>
+    <span class="insight-picker-control">
+      <select name="insight" id="insight-post" data-auto-submit data-insight-select aria-controls="insight-content" title="{% if selected_post %}{{ selected_post.title }} · {{ selected_post.get_workflow_state_display }}{% else %}Latest published announcement{% endif %}">
+        <option value="">Latest published announcement</option>
+        {% for post in insight_posts %}<option value="{{ post.pk }}" {% if selected_post.pk == post.pk %}selected{% endif %}>{{ post.title }} · {{ post.get_workflow_state_display }}</option>{% endfor %}
+      </select>
+    </span>
+    <p class="insight-update-error" role="alert" data-insight-error hidden>Insights could not be updated. <button type="submit">Reload the page</button> to try again.</p>
+  </form>
+  <p class="insight-update-status sr-only" role="status" aria-live="polite" data-insight-status></p>
+  <div id="insight-content" data-insight-content>{% include 'osca/components/insight_content.html' %}</div>
+  {% else %}<h2 id="insights-title">Insights</h2><p class="notice">Announcement insights require view permission.</p>{% endif %}
+</aside>

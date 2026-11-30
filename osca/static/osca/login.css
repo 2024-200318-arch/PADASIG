@@ -1,37 +1,22 @@
 :root {
-  --staff-page: #f6fafd;
-  --staff-card: #ffffff;
-  --staff-card-end: #ffffff;
-  --staff-input: #ffffff;
-  --staff-input-border: #cbd9e6;
-  --staff-text: #12202e;
-  --staff-muted: #5f7388;
-  --staff-accent: #2a86d2;
-  --staff-link: #0b63b0;
-  --staff-focus: #2a86d2;
-  --staff-menu-selected: #e9f4fd;
-  --staff-error-bg: #fff0f0;
-  --staff-error-text: #982020;
+  --staff-page: var(--color-page);
+  --staff-card: var(--color-surface);
+  --staff-card-end: var(--color-sidebar);
+  --staff-input: var(--color-input);
+  --staff-input-border: var(--color-input-border);
+  --staff-text: var(--color-text);
+  --staff-muted: var(--color-text-muted);
+  --staff-accent: var(--color-accent);
+  --staff-link: var(--color-link);
+  --staff-focus: var(--color-accent);
+  --staff-menu-selected: var(--color-surface-tint);
+  --staff-error-bg: var(--color-danger-bg);
+  --staff-error-text: var(--color-danger-text);
   --staff-map: url("images/pasig-map-dots-light.svg");
-  color-scheme: light;
 }
 
-:root[data-osca-login-theme="dark"] {
-  --staff-page: #07111f;
-  --staff-card: #0f1a2a;
-  --staff-card-end: #0b1523;
-  --staff-input: #15233a;
-  --staff-input-border: #34455d;
-  --staff-text: #ffffff;
-  --staff-muted: #93a7bc;
-  --staff-accent: #39a5e6;
-  --staff-link: #7cc4f2;
-  --staff-focus: #39a5e6;
-  --staff-menu-selected: #123d5e;
-  --staff-error-bg: #361c26;
-  --staff-error-text: #ffbdc5;
+:root[data-osca-theme="dark"] {
   --staff-map: url("images/pasig-map-dots-dark.svg");
-  color-scheme: dark;
 }
 
 html { background: var(--staff-page); }
@@ -43,7 +28,7 @@ body.staff-login {
   overflow-x: hidden;
   background: var(--staff-page);
   color: var(--staff-text);
-  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   transition: background-color 180ms ease-out, color 180ms ease-out;
 }
 
@@ -126,10 +111,6 @@ body.staff-login {
 .language-menu button[aria-checked="false"] .check-icon { visibility: hidden; }
 .language-menu .check-icon { color: var(--staff-accent); }
 
-.theme-icon-sun { display: none; }
-:root[data-osca-login-theme="dark"] .theme-icon-sun { display: block; }
-:root[data-osca-login-theme="dark"] .theme-icon-moon { display: none; }
-
 .staff-auth-shell {
   position: relative;
   z-index: 1;
@@ -147,13 +128,13 @@ body.staff-login {
   background: linear-gradient(165deg, var(--staff-card), var(--staff-card-end));
   box-shadow: 0 22px 55px rgba(9, 42, 70, .16);
 }
-:root[data-osca-login-theme="dark"] .staff-auth-card { box-shadow: 0 24px 60px rgba(0, 0, 0, .32); }
+:root[data-osca-theme="dark"] .staff-auth-card { box-shadow: 0 24px 60px rgba(0, 0, 0, .32); }
 
 .staff-auth-logo-wrap { height: 80px; display: grid; place-items: center; margin-bottom: 26px; }
 .staff-auth-logo { display: block; max-width: 190px; width: auto; height: 80px; object-fit: contain; }
 .logo-dark { display: none; }
-:root[data-osca-login-theme="dark"] .logo-light { display: none; }
-:root[data-osca-login-theme="dark"] .logo-dark { display: block; }
+:root[data-osca-theme="dark"] .logo-light { display: none; }
+:root[data-osca-theme="dark"] .logo-dark { display: block; }
 
 .staff-auth-heading { text-align: center; margin-bottom: 28px; }
 .staff-auth-heading h1 { margin: 0 0 8px; color: var(--staff-text); font-size: 32px; line-height: 1.15; letter-spacing: -.025em; font-weight: 750; text-wrap: balance; }
@@ -193,12 +174,12 @@ body.staff-login {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  background: linear-gradient(100deg, #1478c8, #0e62ae);
+  background: linear-gradient(100deg, var(--color-primary-start), var(--color-primary-end));
   color: #fff;
   font-weight: 700;
   box-shadow: 0 9px 22px rgba(14, 98, 174, .22);
 }
-.staff-auth-submit:hover { background: linear-gradient(100deg, #0f6db9, #0a579c); }
+.staff-auth-submit:hover { background: linear-gradient(100deg, var(--color-primary-hover-start), var(--color-primary-hover-end)); }
 .staff-auth-submit:disabled { cursor: wait; opacity: .74; box-shadow: none; }
 .button-spinner { display: none; width: 17px; height: 17px; border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: staff-spin 700ms linear infinite; }
 .staff-auth-submit.is-loading .button-spinner { display: block; }

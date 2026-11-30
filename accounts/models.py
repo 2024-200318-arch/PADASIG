@@ -99,7 +99,7 @@ class PendingContactChange(models.Model):
     new_value = models.CharField(max_length=200)  # Proposed replacement.
     status = models.CharField(max_length=8, choices=ReviewStatus.choices, default=ReviewStatus.PENDING)  # Staff review result.
     requested_at = models.DateTimeField(auto_now_add=True)  # Request time.
-    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="contact_reviews")  # Reviewing staff account.
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="contact_reviews")  # Reviewing staff account; retained requests survive staff deletion.
     reviewed_at = models.DateTimeField(null=True, blank=True)  # Review time.
 
     class Meta:
@@ -117,18 +117,27 @@ class CorrectionRequest(models.Model):
 
 
 class ChangeLog(models.Model):
-    senior = models.ForeignKey(Senior, on_delete=models.PROTECT, related_name="change_logs")  # Affected profile.
+    senior = models.ForeignKey(Senior, null=True, blank=True, on_delete=models.SET_NULL, related_name="change_logs")  # Null after privacy-preserving account deletion.
+    subject_reference = models.UUIDField(null=True, blank=True, db_index=True)  # Opaque grouping key for anonymized history.
     action = models.CharField(max_length=100)  # Short audit event name.
     details = models.JSONField(default=dict)  # Structured audit metadata; never passwords.
     created_at = models.DateTimeField(auto_now_add=True)  # Event time.
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(senior__isnull=False) | models.Q(subject_reference__isnull=False),
+                name="changelog_current_or_anonymized",
+            ),
+        ]
 
 
 class AdministrativeAudit(models.Model):
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="administrative_actions")
-    target = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="administrative_history")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="administrative_actions")
+    target = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="administrative_history")
+    actor_label = models.CharField(max_length=100, blank=True)
+    target_label = models.CharField(max_length=100, blank=True)
     action = models.CharField(max_length=100)
     details = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)

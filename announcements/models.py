@@ -68,20 +68,20 @@ class Announcement(models.Model):
     revision_number = models.PositiveIntegerField(default=1)
     published_at = models.DateTimeField(null=True, blank=True)
     published_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
         related_name="published_announcements",
     )
     archived_at = models.DateTimeField(null=True, blank=True)
     archived_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
         related_name="archived_announcements",
     )
     removed_at = models.DateTimeField(null=True, blank=True)
     removed_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
         related_name="removed_announcements",
     )
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_announcements")  # Authoring staff account.
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="created_announcements")  # Authorship survives staff deletion without retaining the account.
     updated_at = models.DateTimeField(auto_now=True)  # Post changes, not inclusion status changes.
     objects = AnnouncementQuerySet.as_manager()
 
@@ -101,12 +101,49 @@ class Announcement(models.Model):
 
     def clean(self):
         super().clean()
+        payout_errors = self.payout_validation_errors(
+            require_complete=self.workflow_state != self.WorkflowState.DRAFT,
+        )
+        if payout_errors:
+            raise ValidationError(payout_errors)
         if self.created_by_id and not self.created_by.is_staff:
             raise ValidationError("Only staff may author announcements.")
         if self.revision_of_id and self.revision_of_id == self.pk:
             raise ValidationError({"revision_of": "An announcement cannot revise itself."})
         if self.pk and self.post_type != "main" and self.inclusion_records.exists():
             raise ValidationError("A post with inclusion records cannot become a reminder.")
+
+    def payout_validation_errors(self, *, require_complete=False):
+        """Return field-addressable payout errors before database constraints run."""
+        errors = {}
+        values = {
+            "payout_date": self.payout_date,
+            "payout_start_time": self.payout_start_time,
+            "payout_end_time": self.payout_end_time,
+            "venue": (self.venue or "").strip(),
+            "amount": self.amount,
+        }
+        has_payout = any(value not in (None, "") for value in values.values())
+        if values["amount"] is not None and values["amount"] < 0:
+            errors["amount"] = "Enter a valid non-negative amount."
+        start, end = values["payout_start_time"], values["payout_end_time"]
+        if start and not end:
+            errors["payout_end_time"] = "Please enter the payout end time."
+        elif end and not start:
+            errors["payout_start_time"] = "Please enter the payout start time."
+        elif start and end and end <= start:
+            errors["payout_end_time"] = "Payout end time must be later than the start time."
+        if require_complete and has_payout:
+            required = {
+                "payout_date": "Please select the payout date.",
+                "payout_start_time": "Please enter the payout start time.",
+                "payout_end_time": "Please enter the payout end time.",
+                "venue": "Please enter the payout venue.",
+            }
+            for field, message in required.items():
+                if values[field] in (None, ""):
+                    errors.setdefault(field, message)
+        return errors
 
     def clean_fields(self, exclude=None):
         # Incomplete drafts may omit content; publication rechecks it explicitly.
@@ -132,14 +169,19 @@ class Announcement(models.Model):
 
 
 class InclusionRecord(models.Model):
-    senior = models.ForeignKey("accounts.Senior", on_delete=models.PROTECT, related_name="inclusion_records")  # Exact registered senior match.
+    senior = models.ForeignKey("accounts.Senior", null=True, blank=True, on_delete=models.SET_NULL, related_name="inclusion_records")  # Null after anonymization; the historical row still counts.
     announcement = models.ForeignKey(Announcement, on_delete=models.PROTECT, related_name="inclusion_records", limit_choices_to={"post_type": "main"})  # Main post only.
     updated_at = models.DateTimeField(auto_now=True)  # Source of 'Updated by OSCA on [date]' for this imported list match.
-    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="updated_inclusion_records")  # Staff member who uploaded the source list.
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="updated_inclusion_records")  # Staff link may be anonymized while the record remains.
+    is_anonymized = models.BooleanField(default=False, db_index=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["senior", "announcement"], name="unique_senior_announcement"),
+            models.CheckConstraint(
+                condition=models.Q(senior__isnull=False) | models.Q(is_anonymized=True),
+                name="inclusion_current_or_anonymized",
+            ),
         ]
 
     def clean(self):
@@ -154,16 +196,24 @@ class InclusionRecord(models.Model):
         return super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.senior.senior_id}: {self.announcement.title}"
+        label = self.senior.senior_id if self.senior_id else "Deleted senior"
+        return f"{label}: {self.announcement.title}"
 
 
 class AnnouncementRead(models.Model):
-    senior = models.ForeignKey("accounts.Senior", on_delete=models.PROTECT, related_name="announcement_reads")  # Reader; no row means unread.
+    senior = models.ForeignKey("accounts.Senior", null=True, blank=True, on_delete=models.SET_NULL, related_name="announcement_reads")  # Reader link is removed when the account is anonymized.
     announcement = models.ForeignKey(Announcement, on_delete=models.PROTECT, related_name="read_receipts")  # Read post.
     read_at = models.DateTimeField(default=timezone.now)  # First read time.
+    is_anonymized = models.BooleanField(default=False, db_index=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["senior", "announcement"], name="unique_announcement_read")]
+        constraints = [
+            models.UniqueConstraint(fields=["senior", "announcement"], name="unique_announcement_read"),
+            models.CheckConstraint(
+                condition=models.Q(senior__isnull=False) | models.Q(is_anonymized=True),
+                name="read_current_or_anonymized",
+            ),
+        ]
 
 
 class AnnouncementRequirementImage(models.Model):
@@ -222,9 +272,10 @@ class AnnouncementAuditLog(models.Model):
         Announcement, on_delete=models.PROTECT, related_name="audit_logs"
     )
     actor = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
         related_name="announcement_audit_events",
     )
+    actor_label = models.CharField(max_length=100, blank=True)
     action = models.CharField(max_length=40)
     revision_number = models.PositiveIntegerField(default=1)
     metadata = models.JSONField(default=dict, blank=True)
@@ -239,12 +290,47 @@ class AnnouncementAuditLog(models.Model):
 
 class AnnouncementNotificationDispatch(models.Model):
     CHANNEL_SMS = "sms"
+    MODE_SIMULATION = "simulation"
+    MODE_LIVE = "live"
+
+    class Status(models.TextChoices):
+        SIMULATED = "simulated", "Simulated"
+        QUEUED = "queued", "Queued"
+        SUBMITTING = "submitting", "Submitting"
+        SUBMITTED = "submitted", "Submitted to provider"
+        COMPLETED = "completed", "Completed"
+        PARTIAL_SUCCESS = "partial_success", "Partially successful"
+        FAILED = "failed", "Failed"
+        UNKNOWN = "unknown", "Unknown"
+        CANCELLED = "cancelled", "Cancelled"
+
     announcement = models.ForeignKey(
         Announcement, on_delete=models.PROTECT, related_name="notification_dispatches"
     )
     channel = models.CharField(max_length=12, choices=[(CHANNEL_SMS, "SMS")])
+    mode = models.CharField(
+        max_length=12,
+        choices=[(MODE_SIMULATION, "Simulation Mode"), (MODE_LIVE, "Live Mode")],
+        default=MODE_SIMULATION,
+    )
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.SIMULATED,
+        db_index=True,
+    )
+    provider = models.CharField(max_length=30, default="textbee")
+    provider_batch_id = models.CharField(max_length=100, blank=True)
+    message = models.TextField(blank=True, max_length=1000)
+    recipient_count = models.PositiveIntegerField(default=0)
+    invalid_recipient_count = models.PositiveIntegerField(default=0)
+    segment_count = models.PositiveIntegerField(default=0)
+    status_counts = models.JSONField(default=dict, blank=True)
+    error_code = models.CharField(max_length=40, blank=True)
+    error_message = models.TextField(blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
     recorded_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
         related_name="recorded_announcement_dispatches",
     )
     created_at = models.DateTimeField(auto_now_add=True)
@@ -262,9 +348,10 @@ class AnnouncementNotificationDispatch(models.Model):
 
 
 class AnnouncementSMSBatch(models.Model):
-    """Saved SMS preparation only; never represents an attempted or sent message."""
+    """Saved SMS preparation; dispatch outcomes live in the dispatch model."""
 
     MODE_SIMULATION = "simulation"
+    MODE_LIVE = "live"
     announcement = models.OneToOneField(
         Announcement, on_delete=models.CASCADE, related_name="sms_batch"
     )
@@ -272,16 +359,16 @@ class AnnouncementSMSBatch(models.Model):
     message = models.TextField(blank=True, max_length=1000)
     mode = models.CharField(
         max_length=12,
-        choices=[(MODE_SIMULATION, "Simulation Mode")],
+        choices=[(MODE_SIMULATION, "Simulation Mode"), (MODE_LIVE, "Live Mode")],
         default=MODE_SIMULATION,
         editable=False,
     )
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
         related_name="created_sms_simulation_batches",
     )
     updated_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
         related_name="updated_sms_simulation_batches",
     )
     created_at = models.DateTimeField(auto_now_add=True)
@@ -299,11 +386,11 @@ class AnnouncementSMSBatch(models.Model):
         return super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.announcement} — SMS simulation"
+        return f"{self.announcement} — {self.get_mode_display()}"
 
 
 class AnnouncementSMSRecipient(models.Model):
-    """Private recipient snapshot for a simulated batch, separate from dispatch data."""
+    """Private recipient snapshot sourced only from the validated beneficiary CSV."""
 
     class Status(models.TextChoices):
         READY = "ready", "Ready"
@@ -315,7 +402,7 @@ class AnnouncementSMSRecipient(models.Model):
         AnnouncementSMSBatch, on_delete=models.CASCADE, related_name="recipients"
     )
     senior = models.ForeignKey(
-        "accounts.Senior", on_delete=models.PROTECT,
+        "accounts.Senior", null=True, blank=True, on_delete=models.SET_NULL,
         db_column="senior_record_id",
         related_name="sms_simulation_recipients",
     )
@@ -324,6 +411,7 @@ class AnnouncementSMSRecipient(models.Model):
     contact_number = models.CharField(max_length=30, blank=True)
     normalized_number = models.CharField(max_length=13, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices)
+    is_suppressed = models.BooleanField(default=False, db_index=True)
 
     class Meta:
         ordering = ["senior_id_snapshot"]
@@ -331,8 +419,12 @@ class AnnouncementSMSRecipient(models.Model):
             models.UniqueConstraint(
                 fields=["batch", "senior"], name="unique_sms_simulation_recipient"
             ),
+            models.CheckConstraint(
+                condition=models.Q(senior__isnull=False) | models.Q(is_suppressed=True),
+                name="sms_recipient_current_or_suppressed",
+            ),
         ]
         indexes = [models.Index(fields=["batch", "status"], name="sms_batch_status_idx")]
 
     def __str__(self):
-        return f"{self.batch.announcement} — {self.senior_id_snapshot} ({self.status})"
+        return f"{self.batch.announcement} — {self.senior_id_snapshot or 'Deleted senior'} ({self.status})"

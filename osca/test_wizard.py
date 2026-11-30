@@ -242,16 +242,19 @@ class AnnouncementWizardTests(TestCase):
             {'review_token': result['review_token'], 'confirm': 'yes'},
         )
         self.assertEqual(publish.status_code, 200, publish.content)
-        self.assertFalse(AnnouncementNotificationDispatch.objects.exists())
+        dispatch = AnnouncementNotificationDispatch.objects.get(announcement=post)
+        self.assertEqual(dispatch.mode, AnnouncementNotificationDispatch.MODE_SIMULATION)
+        self.assertEqual(dispatch.status, AnnouncementNotificationDispatch.Status.SIMULATED)
+        self.assertEqual(dispatch.recipient_count, 1)
         self.assertEqual(batch.recipients.count(), 5)
 
         revision_response = self.client.post(reverse('osca:announcement_revision', args=[post.pk]))
         self.assertEqual(revision_response.status_code, 302)
         revision = post.revisions.get()
-        self.assertTrue(revision.sms_batch.enabled)
+        self.assertFalse(revision.sms_batch.enabled)
         self.assertEqual(revision.sms_batch.message, batch.message)
         self.assertEqual(revision.sms_batch.recipients.count(), 5)
-        self.assertFalse(AnnouncementNotificationDispatch.objects.exists())
+        self.assertEqual(AnnouncementNotificationDispatch.objects.count(), 1)
 
     def test_sms_message_validation_and_segment_estimates(self):
         response = self.create(sms_enabled='on', sms_message='', step='5')
@@ -262,6 +265,34 @@ class AnnouncementWizardTests(TestCase):
         self.assertEqual(normalize_mobile_number('0917-ABC-4567'), '')
         self.assertEqual(sms_metrics('a' * 161)['segments'], 2)
         self.assertEqual(sms_metrics('Paanyaya 🎉')['encoding'], 'Unicode')
+
+    @override_settings(SMS_ENABLED=True)
+    def test_live_sms_publish_requires_separate_explicit_confirmation(self):
+        self.senior.mobile_number = '09171234567'
+        self.senior.save()
+        response = self.create(
+            action='validate', benefit=self.benefit.pk, list_file=self.csv(),
+            sms_enabled='on', sms_message='PADASIG live confirmation test.', step='5',
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        result = response.json()
+        post = Announcement.objects.get()
+        rejected = self.client.post(result['publish_url'], {
+            'review_token': result['review_token'], 'confirm': 'yes',
+        })
+        self.assertEqual(rejected.status_code, 409)
+        post.refresh_from_db()
+        self.assertEqual(post.workflow_state, Announcement.WorkflowState.DRAFT)
+        self.assertFalse(AnnouncementNotificationDispatch.objects.exists())
+
+        accepted = self.client.post(result['publish_url'], {
+            'review_token': result['review_token'], 'confirm': 'yes',
+            'sms_confirm': 'yes',
+        })
+        self.assertEqual(accepted.status_code, 200, accepted.content)
+        dispatch = AnnouncementNotificationDispatch.objects.get(announcement=post)
+        self.assertEqual(dispatch.mode, AnnouncementNotificationDispatch.MODE_LIVE)
+        self.assertEqual(dispatch.status, AnnouncementNotificationDispatch.Status.QUEUED)
 
     def test_sms_snapshot_survives_navigation_after_uploaded_input_is_cleared(self):
         self.senior.mobile_number = '09171234567'
@@ -329,7 +360,56 @@ class AnnouncementWizardTests(TestCase):
 
     def test_invalid_payout_and_duplicate_requirements_rejected(self):
         self.assertEqual(self.create(amount='-1').status_code, 422)
-        self.assertEqual(self.create(payout_start_time='10:00').status_code, 422)
+        partial_time = self.create(payout_start_time='10:00')
+        self.assertEqual(partial_time.status_code, 422)
+        self.assertEqual(
+            partial_time.json()['errors']['payout_end_time'][0],
+            'Please enter the payout end time.',
+        )
+        self.assertNotContains(partial_time, 'announcement_valid_payout_times', status_code=422)
         rows = [{'key':'a','audience':'senior','text':'ID'},{'key':'b','audience':'senior','text':'ID'}]
         self.assertEqual(self.create(requirements=json.dumps(rows)).status_code, 422)
         self.assertFalse(Announcement.objects.exists())
+
+    def test_general_announcement_may_skip_empty_payout_step(self):
+        response = self.create(action='next', step='2')
+        self.assertEqual(response.status_code, 200, response.content)
+        post = Announcement.objects.get()
+        self.assertIsNone(post.payout_date)
+        self.assertIsNone(post.payout_start_time)
+        self.assertIsNone(post.payout_end_time)
+        self.assertEqual(post.venue, '')
+        self.assertEqual(response.json()['step_states']['2'], 'skipped')
+
+    def test_payout_next_requires_complete_conditional_group(self):
+        response = self.create(action='next', step='2', amount='500')
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(
+            set(response.json()['errors']),
+            {'payout_date', 'payout_start_time', 'payout_end_time', 'venue'},
+        )
+        self.assertFalse(Announcement.objects.exists())
+
+    def test_draft_allows_schema_safe_partial_payout_but_not_invalid_times(self):
+        response = self.create(action='save', step='2', payout_date=timezone.localdate().isoformat(), venue='City Hall')
+        self.assertEqual(response.status_code, 200, response.content)
+        post = Announcement.objects.get()
+        self.assertEqual(post.venue, 'City Hall')
+        invalid = self.update(post, action='save', step='2', payout_start_time='10:00', payout_end_time='10:00')
+        self.assertEqual(invalid.status_code, 422)
+        self.assertEqual(
+            invalid.json()['errors']['payout_end_time'][0],
+            'Payout end time must be later than the start time.',
+        )
+        post.refresh_from_db()
+        self.assertIsNone(post.payout_start_time)
+        self.assertIsNone(post.payout_end_time)
+
+    def test_complete_payout_group_advances_and_amount_remains_optional(self):
+        response = self.create(
+            action='next', step='2', payout_date=timezone.localdate().isoformat(),
+            payout_start_time='08:00', payout_end_time='09:00', venue='City Hall',
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['step_states']['2'], 'completed')
+        self.assertIsNone(Announcement.objects.get().amount)

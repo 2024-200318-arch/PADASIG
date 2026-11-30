@@ -1,12 +1,112 @@
-{% extends 'osca/account_base.html' %}{% block title %}{{ title }} | PADASIG OSCA{% endblock %}{% block account_content %}
-<h1>{{ title }}</h1><p class="muted">OSCA-managed records. Verify the information before saving.</p>
-{% if creating %}<ol class="stepper" aria-label="Senior registration progress">{% for n,label in steps %}<li data-registration-indicator="{{ n }}"><button type="button" data-registration-target="{{ n }}"><span class="step-circle"><span class="step-number">{{ n }}</span><svg class="step-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span><strong>{{ label }}</strong><span class="step-state">Pending</span></button></li>{% endfor %}</ol>{% endif %}
-{% if form.errors %}<div class="notice error" role="alert"><strong>Correct the highlighted information.</strong>{{ form.non_field_errors }}{% for field in form %}{% if field.errors %}<p>{{ field.label }}: {{ field.errors|striptags }}</p>{% endif %}{% endfor %}</div>{% endif %}
-<form method="post" data-account-form {% if form.errors %}data-dirty="true"{% endif %} {% if creating %}data-registration{% endif %}>{% csrf_token %}<input type="hidden" name="creation_token" value="{{ creation_token }}">
-<section data-registration-step="1"><h2 tabindex="-1">Personal Information</h2><div class="field-grid">{% include 'osca/components/wizard_field.html' with field=form.senior_id %}{% include 'osca/components/wizard_field.html' with field=form.full_name %}{% include 'osca/components/wizard_field.html' with field=form.date_of_birth %}</div></section>
-<section data-registration-step="2"><h2 tabindex="-1">Location</h2><div class="field-grid">{% include 'osca/components/wizard_field.html' with field=form.barangay %}{% include 'osca/components/wizard_field.html' with field=form.address_details %}</div></section>
-<section data-registration-step="3"><h2 tabindex="-1">Contact Information</h2><div class="field-grid">{% include 'osca/components/wizard_field.html' with field=form.email %}{% include 'osca/components/wizard_field.html' with field=form.mobile_number %}</div></section>
-{% if creating %}<section data-registration-step="4"><h2 tabindex="-1">Account Credentials</h2><p>A secure temporary password will be generated when you confirm creation. It will be displayed once for manual delivery to the senior.</p><p>The senior must change it on first login and complete profile setup. Passwords are stored hashed and are never recorded in activity logs.</p></section>
-<section data-registration-step="5"><h2 tabindex="-1">Review &amp; Create</h2><dl class="field-grid" id="registration-summary"></dl><p>Initial status: Pending setup. Interface language: English.</p><label class="checkbox-label"><input type="checkbox" name="confirm" value="yes" required> I reviewed this information and confirm account creation.</label></section>{% endif %}
-<footer class="wizard-actions"><a class="button secondary" href="{% url 'osca:seniors' %}">Cancel</a><div>{% if creating %}<button type="button" class="button secondary" id="registration-back">Back</button><button type="button" class="button primary" id="registration-next">Continue</button>{% endif %}<button type="submit" class="button primary" id="account-submit">{% if creating %}Confirm &amp; Create{% else %}Save changes{% endif %}</button></div></footer></form>
-<dialog id="account-leave" aria-labelledby="account-leave-title"><h2 id="account-leave-title">Discard unsaved information?</h2><p>No account changes are saved until you submit the form.</p><div class="dialog-actions"><button class="button secondary" id="account-stay">Continue editing</button><button class="button primary" id="account-discard">Discard changes</button></div></dialog>{% endblock %}
+{% extends 'osca/account_base.html' %}
+{% block title %}{{ title }} | PADASIG OSCA{% endblock %}
+{% block body_class %}senior-form-page{% if creating %} senior-create-page{% endif %}{% endblock %}
+{% block workspace_topbar %}<p class="dashboard-greeting">Welcome back, {{ user.get_short_name|default:user.get_username }} · Administrator</p>{% endblock %}
+{% block account_messages %}{% endblock %}
+{% block account_content %}
+<header class="senior-form-heading page-heading-cluster">
+  {% if creating %}
+    {% url 'osca:seniors' as senior_back_url %}
+    {% include 'osca/components/back_button.html' with back_href=senior_back_url back_label='Back to Senior Accounts' back_label_fil='Bumalik sa mga account ng senior' %}
+  {% else %}
+    {% url 'osca:senior_detail' senior.pk as senior_detail_url %}
+    {% include 'osca/components/back_button.html' with back_href=senior_detail_url back_label='Back to Senior Account' back_label_fil='Bumalik sa account ng senior' %}
+  {% endif %}
+  <div>
+    <h1 data-copy-en="{{ title }}" data-copy-fil="{% if creating %}Magdagdag ng senior{% else %}I-edit ang senior{% endif %}">{{ title }}</h1>
+    <p data-copy-en="OSCA-managed records. Verify the information before saving." data-copy-fil="Mga rekord na pinamamahalaan ng OSCA. Suriin ang impormasyon bago i-save.">OSCA-managed records. Verify the information before saving.</p>
+  </div>
+</header>
+
+{% include 'osca/components/message_banners.html' %}
+
+{% if form.errors %}
+<section class="senior-error-summary" role="alert" tabindex="-1" data-error-summary aria-labelledby="senior-error-title">
+  <span class="senior-error-summary-icon" aria-hidden="true">{% include 'osca/components/icon.html' with name='alert' %}</span>
+  <div>
+    <h2 id="senior-error-title" data-copy-en="Please fix the following" data-copy-fil="Pakiayos ang mga sumusunod">Please fix the following</h2>
+    <ul>
+      {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+      {% for field in form %}{% for error in field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}: {{ error }}</a></li>{% endfor %}{% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
+{% if not creating %}
+<section class="senior-edit-summary" aria-label="Senior account summary">
+  <span class="senior-summary-avatar" aria-hidden="true">{% if senior.display_initials %}{{ senior.display_initials }}{% else %}{% include 'osca/components/icon.html' with name='user' %}{% endif %}</span>
+  <div class="senior-summary-copy">
+    <h2>{{ senior.full_name }}</h2>
+    <p>Senior ID {{ senior.senior_id }}{% if senior.barangay %}<span aria-hidden="true"> · </span><span>{{ senior.barangay }}</span>{% endif %}</p>
+  </div>
+  <span class="senior-state-pill senior-summary-state is-{{ senior.state_key }}"><span aria-hidden="true"></span><span data-copy-en="{{ senior.state }}" data-copy-fil="{% if senior.state_key == 'active' %}Aktibo{% elif senior.state_key == 'pending' %}Nakabinbing setup{% else %}Hindi aktibo{% endif %}">{{ senior.state }}</span></span>
+</section>
+{% endif %}
+
+{% if creating %}
+<ol class="stepper senior-registration-stepper" aria-label="Senior registration progress">
+  {% for n,label in steps %}<li data-registration-indicator="{{ n }}"><button type="button" data-registration-target="{{ n }}"><span class="step-circle"><span class="step-number">{{ n }}</span><svg class="step-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span><strong>{{ label }}</strong><span class="step-state">Pending</span></button></li>{% endfor %}
+</ol>
+{% endif %}
+
+<form method="post" class="senior-record-form" data-account-form {% if form.errors %}data-dirty="true"{% endif %} {% if creating %}data-registration{% endif %} data-saving-label="Saving...">
+  {% csrf_token %}
+  <input type="hidden" name="creation_token" value="{{ creation_token }}">
+
+  <section class="senior-form-card" data-registration-step="1" role="group" aria-labelledby="personal-information-title">
+    <header class="senior-form-card-header">
+      <h2 id="personal-information-title" tabindex="-1" data-copy-en="Personal information" data-copy-fil="Personal na impormasyon">Personal information</h2>
+      <p data-copy-en="Basic details used to identify this senior." data-copy-fil="Mga pangunahing detalye para makilala ang senior na ito.">Basic details used to identify this senior.</p>
+    </header>
+    <div class="senior-form-card-body senior-field-grid">
+      {% include 'osca/components/form_field.html' with field=form.senior_id %}
+      {% include 'osca/components/form_field.html' with field=form.full_name %}
+      {% include 'osca/components/form_field.html' with field=form.date_of_birth %}
+    </div>
+  </section>
+
+  <section class="senior-form-card" data-registration-step="2" role="group" aria-labelledby="location-title">
+    <header class="senior-form-card-header">
+      <h2 id="location-title" tabindex="-1" data-copy-en="Location" data-copy-fil="Lokasyon">Location</h2>
+      <p data-copy-en="Where this senior lives." data-copy-fil="Kung saan nakatira ang senior na ito.">Where this senior lives.</p>
+    </header>
+    <div class="senior-form-card-body senior-field-grid">
+      {% include 'osca/components/form_field.html' with field=form.barangay %}
+      {% include 'osca/components/form_field.html' with field=form.address_details %}
+    </div>
+  </section>
+
+  <section class="senior-form-card" data-registration-step="3" role="group" aria-labelledby="contact-information-title">
+    <header class="senior-form-card-header">
+      <h2 id="contact-information-title" tabindex="-1" data-copy-en="Contact information" data-copy-fil="Impormasyon sa pakikipag-ugnayan">Contact information</h2>
+      <p data-copy-en="Optional ways to reach this senior." data-copy-fil="Mga opsyonal na paraan para makontak ang senior na ito.">Optional ways to reach this senior.</p>
+    </header>
+    <div class="senior-form-card-body senior-field-grid">
+      {% include 'osca/components/form_field.html' with field=form.email %}
+      {% include 'osca/components/form_field.html' with field=form.mobile_number %}
+    </div>
+  </section>
+
+  {% if creating %}
+  <section class="senior-form-card senior-registration-copy" data-registration-step="4" role="group" aria-labelledby="credentials-title">
+    <header class="senior-form-card-header"><h2 id="credentials-title" tabindex="-1">Account credentials</h2><p>Secure first-login access for this senior.</p></header>
+    <div class="senior-form-card-body"><p>A secure temporary password will be generated when you confirm creation. It will be displayed once for manual delivery to the senior.</p><p>The senior must change it on first login and complete profile setup. Passwords are stored hashed and are never recorded in activity logs.</p></div>
+  </section>
+  <section class="senior-form-card" data-registration-step="5" role="group" aria-labelledby="review-title">
+    <header class="senior-form-card-header"><h2 id="review-title" tabindex="-1">Review &amp; create</h2><p>Confirm the information before creating the account.</p></header>
+    <div class="senior-form-card-body"><dl class="field-grid" id="registration-summary"></dl><p>Initial status: Pending setup. Interface language: English.</p><label class="checkbox-label"><input type="checkbox" name="confirm" value="yes" required> I reviewed this information and confirm account creation.</label></div>
+  </section>
+  {% endif %}
+
+  <footer class="senior-form-actions">
+    <div class="senior-form-actions-inner">
+      <a class="button senior-cancel-button" href="{% url 'osca:seniors' %}" data-copy-en="Cancel" data-copy-fil="Kanselahin">Cancel</a>
+      {% if creating %}<button type="button" class="button senior-secondary-action" id="registration-back">Back</button><button type="button" class="button senior-secondary-action" id="registration-next">Continue</button>{% endif %}
+      <button type="submit" class="button senior-save-button" id="account-submit"><span data-submit-label data-copy-en="{% if creating %}Add senior{% else %}Save changes{% endif %}" data-copy-fil="{% if creating %}Magdagdag ng senior{% else %}I-save ang mga pagbabago{% endif %}">{% if creating %}Add senior{% else %}Save changes{% endif %}</span></button>
+    </div>
+  </footer>
+</form>
+
+<dialog id="account-leave" aria-labelledby="account-leave-title"><h2 id="account-leave-title">Discard unsaved information?</h2><p>No account changes are saved until you submit the form.</p><div class="dialog-actions"><button class="button secondary" id="account-stay">Continue editing</button><button class="button primary" id="account-discard">Discard changes</button></div></dialog>
+{% endblock %}

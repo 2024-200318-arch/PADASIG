@@ -6,6 +6,7 @@ not import or write AnnouncementNotificationDispatch and cannot send messages.
 from collections import Counter
 import re
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.formats import date_format, time_format
@@ -120,13 +121,20 @@ def save_sms_batch(announcement, actor, data, senior_ids):
         raise ValidationError({"sms_message": "Enter an SMS message or disable SMS notifications."})
     if len(message) > 1000:
         raise ValidationError({"sms_message": "Keep the SMS message to 1,000 characters or fewer."})
+    mode = (
+        AnnouncementSMSBatch.MODE_LIVE
+        if settings.SMS_ENABLED else AnnouncementSMSBatch.MODE_SIMULATION
+    )
     batch, created = AnnouncementSMSBatch.objects.select_for_update().get_or_create(
         announcement=announcement,
-        defaults={"enabled": enabled, "message": message, "created_by": actor, "updated_by": actor},
+        defaults={
+            "enabled": enabled, "message": message, "mode": mode,
+            "created_by": actor, "updated_by": actor,
+        },
     )
     if not created:
-        batch.enabled, batch.message, batch.updated_by = enabled, message, actor
-        batch.save(update_fields=["enabled", "message", "updated_by", "updated_at"])
+        batch.enabled, batch.message, batch.mode, batch.updated_by = enabled, message, mode, actor
+        batch.save(update_fields=["enabled", "message", "mode", "updated_by", "updated_at"])
     rows = recipient_rows(senior_ids or [])
     batch.recipients.all().delete()
     AnnouncementSMSRecipient.objects.bulk_create([
@@ -156,7 +164,10 @@ def sms_payload(announcement):
         batch = None
     message = batch.message if batch else ""
     return {
-        "mode": "simulation", "enabled": bool(batch and batch.enabled),
+        "mode": "live" if settings.SMS_ENABLED else "simulation",
+        "mode_label": "Live Mode" if settings.SMS_ENABLED else "Simulation Mode",
+        "provider": "TextBee" if settings.SMS_PROVIDER == "textbee" else settings.SMS_PROVIDER,
+        "enabled": bool(batch and batch.enabled),
         "message": message, "default_message": default_sms_message(announcement),
         "metrics": sms_metrics(message), "summary": batch_summary(batch),
     }
@@ -169,6 +180,8 @@ def copy_sms_batch(source, revision, actor, senior_ids):
         return None
     return save_sms_batch(
         revision, actor,
-        {"sms_enabled": "on" if source_batch.enabled else "", "sms_message": source_batch.message},
+        # Revisions never inherit dispatch authorization. Staff must explicitly
+        # enable SMS again for the revised announcement.
+        {"sms_enabled": "", "sms_message": source_batch.message},
         senior_ids,
     )

@@ -52,3 +52,19 @@ def sidebar_item_attrs(context, section):
 def page_url(context, number):
     query=context['request'].GET.copy(); query['page']=number
     return '?' + query.urlencode()
+
+
+@register.filter
+def accessible_widget(bound_field):
+    """Render a bound field with server-side error/help relationships intact."""
+    described_by = []
+    if bound_field.help_text:
+        described_by.append(f'{bound_field.id_for_label}-help')
+    if bound_field.errors:
+        described_by.append(f'{bound_field.id_for_label}-error')
+    attrs = {}
+    if described_by:
+        attrs['aria-describedby'] = ' '.join(described_by)
+    if bound_field.errors:
+        attrs['aria-invalid'] = 'true'
+    return bound_field.as_widget(attrs=attrs)

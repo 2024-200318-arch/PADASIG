@@ -1,35 +1,35 @@
-# PADASIG OSCA — Phase 1 design handoff
+# PADASIG OSCA — Shared design system
 
 ## Overview
 
-This scoped extension inherits the existing PADASIG portal identity: agency logos, riverfront imagery, blue/navy typography, white rounded surfaces, and familiar form controls. Its mode is Operate: staff sign in with username/password, inspect a read-only database-backed announcement table and available insights, and follow explicit links to Django Admin for management. Future modules remain visibly marked with their coming phase. Preserve this approved design; this document applies only to OSCA, not the senior portal or the whole project.
+The OSCA portal uses an Operate-mode design system: clear hierarchy, restrained surfaces, predictable controls, and accessible light/dark themes. The system applies only to the custom OSCA staff portal and staff login; the senior portal and Django Admin remain separate. Phase 1 establishes shared foundations without restructuring individual pages.
 
 ## Colors
 
-Source of truth: `osca/static/osca/portal.css` (paths here are project-relative).
+Source of truth: `osca/static/osca/design-system.css` (paths here are project-relative). Legacy aliases remain temporarily available so existing pages can migrate without layout or behavior changes.
 
 | Token or role | Value | Use |
 | --- | --- | --- |
-| `--sky` | `#0EA5E9` | Sky-blue accent and welcome gradient endpoint |
-| `--action` | `#0369A1` | Primary actions, links, table header, focus outlines |
-| `--navy` | `#123B82` | Brand headings and navigation text |
-| `--ink` | `#172B49` | Main text |
-| `--muted` | `#52657B` | Supporting text |
-| `--surface` | `#FFFFFF` | Cards and controls |
-| `--ground` | `#F3F8FC` | Workspace background |
-| `--line` | `#D8E3ED` | Decorative dividers and panel borders |
-| `--ring-track` | `#E6EDF5` | Insight ring tracks |
-| Input/select border | `#71869C` | Control boundaries; 3.76:1 against white |
+| `--color-page` | `#F6FAFD` / `#07111F` | Light/dark page canvas |
+| `--color-sidebar` | `#FFFFFF` / `#0B1523` | Shared navigation surface |
+| `--color-surface` | `#FFFFFF` / `#0F1A2A` | Cards, panels, and dialogs |
+| `--color-text` | `#12202E` / `#FFFFFF` | Primary text |
+| `--color-text-muted` | `#5F7388` / `#93A7BC` | Supporting text and placeholders |
+| `--color-accent` | `#2A86D2` / `#39A5E6` | Focus and selected controls |
+| `--color-link` | `#0B63B0` / `#7CC4F2` | Text links |
+| `--color-primary-start/end` | `#1478C8` → `#0E62AE` | Primary action gradient in both themes |
+| `--color-border` | `#DCE7F0` / white at 10% | Dividers and panel borders |
+| `--color-input-border` | `#CBD9E6` / `#40536B` | Form control boundaries |
 
 Keep the darker action blue for white-on-blue controls. Published, draft, and archived badges pair text labels with green, amber, and gray treatments respectively; color is not their sole meaning.
 
 ## Typography
 
-Arial, Helvetica, sans-serif; base size 16px and line-height 1.5. Main headings use `clamp(1.65rem,2.2vw,2.3rem)`, line-height 1.2; section headings use 1.3rem. Tables and supporting labels use compact sizing appropriate to the staff workspace. Preserve wrapping for long names and titles.
+Inter with a system UI fallback stack; base size 16px and line-height 1.5. The shared type tokens define page, panel, section, body, label, and caption levels. Tables use tabular numerals and stronger headers. Preserve wrapping for long names and titles.
 
 ## Layout
 
-Desktop uses a fixed, vertically scrollable 244px sidebar and matching workspace offset. Announcements is the portal landing page and pairs the management column with a 320px insight column (370px at 1600px); the former duplicate Dashboard route redirects here. At 1180px and below, analytics move beneath the main column. At 760px and below, a 64px sticky header toggles mobile navigation, the workspace loses its sidebar offset, and content stacks. The table retains a 540px minimum width inside a focusable horizontal scroll region.
+Desktop uses a fixed, vertically scrollable 244px sidebar and matching workspace offset. Announcements is the portal landing page; the former duplicate Dashboard route redirects here. The dashboard uses three KPI cards followed by a two-to-one announcement/insight grid. At 1350px and below, Insights moves beneath the announcement panel so the management table never overlaps it. At 760px and below, a 64px sticky header toggles mobile navigation, the workspace loses its sidebar offset, and content stacks. Complex tables remain inside labelled horizontal scroll regions rather than widening the page.
 
 The OSCA staff login is a focused, centered authentication card over a decorative dot-matrix Pasig map. It supports system-aware light/dark themes and English/Filipino copy without changing the separate senior login. Its page-specific assets and behavior live in `osca/static/osca/login.css`, `osca/static/osca/login.js`, and `osca/static/osca/images/`; cropped light and authored dark logo variants keep the mark legible at the same optical size in both themes.
 
@@ -39,15 +39,15 @@ White panels and pale blue backgrounds establish hierarchy in the portal. The lo
 
 ## Shapes
 
-Panel radius is `--radius:16px`; login card 24px; buttons 10px; inputs/selects 9px. Standard actions and fields have a 46px minimum height. Keyboard focus uses a 3px action-blue outline with 3px offset.
+Cards use a 16px radius, controls use 12px, and pills are reserved for compact statuses. Shared actions and fields use a 48px minimum height. Keyboard focus uses a three-pixel theme-aware accent outline; form controls receive a matching focus ring.
 
 ## Components
 
 - `templates/osca/base.html`: OSCA stylesheet/script loading, document language, skip link, and shared SVG icon definitions.
 - `templates/osca/shell.html`: desktop sidebar, mobile toggle, main landmark, phase-labelled future modules, Admin access, and POST logout.
 - `templates/osca/login.html`: staff credentials, labelled fields, password visibility control, account-access guidance, and senior-login link.
-- `templates/osca/dashboard.html`: welcome/role area, read-only announcement table, search/sort/pagination, Admin action links, and summary cards.
-- `templates/osca/components/insights.html`: announcement selection, available metric rings, equivalent text values, and explicit unavailable reasons. Decorative SVG rings are hidden from assistive technology.
+- `templates/osca/dashboard.html`: page heading, live KPI cards, URL-based search/status/sort controls, streamlined announcement table, pagination, Admin row actions, and contextual bulk deletion.
+- `templates/osca/components/insights.html`: automatic announcement selection, accessible progress bars for readership and inclusion, and an explicit untracked state for SMS delivery data.
 - `templates/osca/components/settings.html` and `icon.html`: native disclosure for account actions and reusable decorative icons.
 - `templates/osca/password.html` and `password_done.html`: account password form and confirmation within the shared shell.
 - `static/osca/portal.css`: isolated OSCA styling and responsive rules. `static/osca/portal.js`: password visibility state, navigation expansion/closure, settings dismissal, and reduced-motion-aware ring animation. Navigation closes on Escape or when focus moves outside both sidebar and toggle.
@@ -57,6 +57,10 @@ Panel radius is `--radius:16px`; login card 24px; buttons 10px; inputs/selects 9
 - Preserve inherited assets, approved colors, labelled controls, visible focus, and explicit Admin handoffs.
 - Keep future modules clearly unavailable and metrics honest about missing data.
 - Do not introduce a new visual concept, refactor the portal, or alter senior styles as part of this extension.
+
+## Announcements dashboard (Phase 2)
+
+The dashboard follows the approved light/dark mockups with a restrained operational layout. Announcement counts are split by workflow state, while the readership KPI is explicitly scoped to the selected or latest published announcement. Status filters use GET parameters and preserve search, sort, and insight selection. Archived remains available when records exist. Benefit names appear only as secondary title metadata when they add information. The Status header exposes a keyboard-focusable explanation, compact pills combine text and dots, and pagination is omitted when there is only one page. Insights use native progress elements; simulated SMS preparation is never presented as delivery analytics.
 
 ### Review scope and disposition — 2026-11-27
 

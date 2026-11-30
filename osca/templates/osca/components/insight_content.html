@@ -1,0 +1,57 @@
+{% if selected_post %}
+<div class="insight-content" data-selected-id="{{ selected_post.pk }}">
+  <figure class="insight-poster{% if insight_poster.is_wide %} is-wide{% endif %}" data-insight-poster-frame style="--poster-top:{{ insight_poster.top|default:'#22406E' }};--poster-bottom:{{ insight_poster.bottom|default:'#22406E' }};">
+    <div class="insight-poster-image-zone">
+      <span class="insight-poster-placeholder" aria-hidden="true">{% include 'osca/components/icon.html' with name='document' %}</span>
+      {% if selected_post.photo %}<img src="{% url 'osca:announcement_file' selected_post.pk 'photo' %}" width="{{ insight_poster.width|default:1 }}" height="{{ insight_poster.height|default:1 }}" alt="Poster for {{ selected_post.title }}" loading="lazy" decoding="async" data-insight-poster>{% endif %}
+    </div>
+  </figure>
+
+  <div class="insight-body">
+    <h2 id="insights-title">Insights</h2>
+
+    <figure class="insight-rings">
+      <svg viewBox="0 0 144 144" width="144" height="144" role="img" aria-labelledby="insight-rings-title insight-rings-description">
+        <title id="insight-rings-title">Announcement progress for {{ selected_post.title }}</title>
+        <desc id="insight-rings-description">{% for metric in insight_metrics %}{{ metric.label }}: {% if metric.value != None %}{{ metric.percent|floatformat:'-1' }} percent{% else %}{{ metric.status|default:'not available' }}{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}.</desc>
+        <defs>
+          <linearGradient id="insight-gradient-reads" x1="0" y1="0" x2="1" y2="1"><stop class="ring-stop-reads-start" offset="0"/><stop class="ring-stop-reads-end" offset="1"/></linearGradient>
+          <linearGradient id="insight-gradient-inclusion" x1="0" y1="0" x2="1" y2="1"><stop class="ring-stop-inclusion-start" offset="0"/><stop class="ring-stop-inclusion-end" offset="1"/></linearGradient>
+          <linearGradient id="insight-gradient-sms" x1="0" y1="0" x2="1" y2="1"><stop class="ring-stop-sms-start" offset="0"/><stop class="ring-stop-sms-end" offset="1"/></linearGradient>
+        </defs>
+        {% for metric in insight_metrics %}
+        <circle class="activity-ring-track activity-ring-track--{{ metric.key }}" cx="72" cy="72" r="{{ metric.radius }}" pathLength="100"/>
+        {% if metric.key == 'sms' and metric.value == None %}<circle class="activity-ring-no-data" cx="72" cy="72" r="{{ metric.radius }}" pathLength="100" stroke-dasharray="1.8 1.533"/>{% endif %}
+        {% if metric.value != None and metric.visual_percent > 0 %}<circle class="activity-ring-progress activity-ring-progress--{{ metric.key }}" data-insight-ring="{{ metric.key }}" data-offset="{{ metric.offset }}" cx="72" cy="72" r="{{ metric.radius }}" pathLength="100" stroke-dasharray="100" stroke-dashoffset="{{ metric.offset }}"/>{% endif %}
+        {% endfor %}
+      </svg>
+      <figcaption class="sr-only">Progress rings for announcement reads, inclusion status, and SMS dispatch.</figcaption>
+    </figure>
+
+    <div class="insight-metrics">
+      {% for metric in insight_metrics %}
+      <section class="insight-metric insight-metric--{{ metric.key }}{% if metric.value == None %} is-unavailable{% endif %}" data-insight-metric="{{ metric.key }}">
+        <div class="insight-metric-label">
+          <span class="insight-metric-indicator" aria-hidden="true"></span>
+          <span class="insight-metric-short" aria-hidden="true">{% if metric.key == 'reads' %}READS{% elif metric.key == 'inclusion' %}INCLUSION{% else %}SMS{% endif %}</span>
+          <span class="insight-metric-full sr-only">{{ metric.label }}</span>
+        </div>
+        {% if metric.value != None %}<strong class="insight-metric-value" data-insight-percent="{{ metric.key }}" data-percent="{{ metric.percent }}">{{ metric.percent|floatformat:'-1' }}%</strong>{% else %}<strong class="insight-metric-value insight-metric-empty" aria-hidden="true">—</strong><span class="insight-metric-status-pill">{{ metric.status|default:'Not available' }}</span>{% endif %}
+        <p class="insight-metric-caption">{% if metric.value != None %}{{ metric.caption }}{% else %}{{ metric.status|default:'Not available' }}{% endif %}</p>
+      </section>
+      {% endfor %}
+    </div>
+    {% if insight_metrics.2.value == None %}<p class="insight-sms-note">{{ insight_metrics.2.reason }}</p>{% endif %}
+
+    <div class="insight-meta">
+      {% if selected_post.publish_date %}<span class="insight-chip">{% include 'osca/components/icon.html' with name='calendar' %}<span>{{ selected_post.publish_date|date:'M j, Y' }}</span></span>{% endif %}
+      {% if insight_beneficiary_count != None %}<span class="insight-chip">{% include 'osca/components/icon.html' with name='users' %}<span>{{ insight_beneficiary_count }} beneficiar{{ insight_beneficiary_count|pluralize:'y,ies' }}</span></span>{% endif %}
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="insight-content">
+  <div class="insight-poster" style="--poster-top:#22406E;--poster-bottom:#22406E;"><div class="insight-poster-image-zone"><span class="insight-poster-placeholder" aria-hidden="true">{% include 'osca/components/icon.html' with name='document' %}</span></div></div>
+  <div class="insight-body"><h2 id="insights-title">Insights</h2><div class="dashboard-empty"><strong>No published announcement yet</strong><p>Insights will appear after an announcement is published.</p></div></div>
+</div>
+{% endif %}

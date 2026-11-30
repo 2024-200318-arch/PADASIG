@@ -107,3 +107,25 @@ class SidebarNavigationRenderingTests(TestCase):
             self.client.get(reverse("osca:administrative_history")),
             reverse("osca:activity"),
         )
+
+    def test_authenticated_shell_loads_shared_foundation_and_theme_controls(self):
+        response = self.client.get(reverse("osca:announcements"))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn("osca/design-system.css", html)
+        self.assertIn("osca/theme-init.js", html)
+        self.assertIn("osca/theme.js", html)
+        self.assertEqual(html.count("data-theme-toggle"), 1)
+        self.assertEqual(html.count("data-language-picker"), 1)
+        self.assertIn('class="workspace-topbar"', html)
+        self.assertNotIn('class="sidebar-theme-toggle"', html)
+
+    def test_login_reuses_shared_foundation_and_theme_control(self):
+        self.client.logout()
+        response = self.client.get(reverse("osca:login"))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn("osca/design-system.css", html)
+        self.assertIn("osca/theme-init.js", html)
+        self.assertIn("osca/theme.js", html)
+        self.assertEqual(html.count("data-theme-toggle"), 1)

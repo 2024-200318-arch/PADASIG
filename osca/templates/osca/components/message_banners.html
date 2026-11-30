@@ -1,0 +1,7 @@
+{% for message in messages %}
+<div class="account-message-banner{% if message.tags %} is-{{ message.tags }}{% endif %}" role="status" aria-live="polite" data-message-banner>
+  <span class="account-message-icon" aria-hidden="true">{% if 'success' in message.tags %}{% include 'osca/components/icon.html' with name='check' %}{% else %}{% include 'osca/components/icon.html' with name='alert' %}{% endif %}</span>
+  <p>{{ message }}</p>
+  <button type="button" aria-label="Dismiss message" data-message-dismiss>{% include 'osca/components/icon.html' with name='close' %}</button>
+</div>
+{% endfor %}

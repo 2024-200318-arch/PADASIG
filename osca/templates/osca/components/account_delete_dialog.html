@@ -1,0 +1,14 @@
+<dialog class="account-delete-dialog" id="account-delete-dialog" aria-labelledby="account-delete-title" aria-describedby="account-delete-warning">
+  <button class="icon-button account-delete-close" type="button" data-account-delete-close aria-label="Close and continue editing">{% include 'osca/components/icon.html' with name='close' %}</button>
+  <div class="account-delete-icon" aria-hidden="true">{% include 'osca/components/icon.html' with name='trash' %}</div>
+  <h2 id="account-delete-title">Delete account?</h2>
+  <p id="account-delete-warning">This action permanently removes access and cannot be undone.</p>
+  <div class="account-delete-summary"><strong data-account-delete-name></strong><span data-account-delete-identity></span></div>
+  <form method="post" data-account-delete-form>
+    {% csrf_token %}
+    <label for="account-delete-confirmation" data-account-delete-label>Enter the account identifier to confirm deletion.</label>
+    <input id="account-delete-confirmation" name="confirmation" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-describedby="account-delete-confirmation-error" data-account-delete-input>
+    <p class="account-delete-error" id="account-delete-confirmation-error" data-account-delete-error aria-live="polite"></p>
+    <div class="account-delete-actions"><button class="button secondary" type="button" data-account-delete-cancel>Cancel</button><button class="button danger" type="submit" disabled data-account-delete-submit><span data-account-delete-submit-label>Delete permanently</span></button></div>
+  </form>
+</dialog>
