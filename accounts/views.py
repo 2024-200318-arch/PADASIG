@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.forms import SetPasswordForm
+from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from decimal import Decimal, InvalidOperation
@@ -8,10 +9,12 @@ from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from announcements.models import Announcement, AnnouncementRead, AnnouncementRequirementImage
 import mimetypes
-from .models import ChangeLog, Senior
+from .models import ChangeLog, Senior, SeniorInvitation
 from .profile_pictures import validated_profile_picture
 from .security import authenticate_senior
 
@@ -123,6 +126,40 @@ def sign_in(request):
             return redirect("accounts:loading" if destination == "accounts:portal" else destination)
         error = True
     return page(request, "login", error=error, expired="expired" in request.GET)
+
+
+@require_http_methods(["GET", "POST"])
+def activate_account(request, uidb64, token):
+    try:
+        user_id = force_str(urlsafe_base64_decode(uidb64))
+        user = get_user_model().objects.select_related("senior").get(pk=user_id)
+    except (TypeError, ValueError, OverflowError, get_user_model().DoesNotExist):
+        user = None
+    valid = bool(user and default_token_generator.check_token(user, token))
+    form = SetPasswordForm(user, request.POST or None) if valid else None
+    if request.method == "POST" and valid and form.is_valid():
+        with transaction.atomic():
+            locked_user = get_user_model().objects.select_for_update().get(pk=user.pk)
+            if not default_token_generator.check_token(locked_user, token):
+                return render(request, "accounts/activation.html", {"invalid": True}, status=400)
+            form.user = locked_user
+            form.save()
+            senior = Senior.objects.select_for_update().get(user=locked_user)
+            senior.must_change_password = False
+            senior.save(update_fields=["must_change_password"])
+            SeniorInvitation.objects.filter(senior=senior, activated_at__isnull=True).update(
+                activated_at=timezone.now()
+            )
+            ChangeLog.objects.create(senior=senior, action="invitation_activated")
+        login(request, locked_user, backend="accounts.backends.SeniorIDBackend")
+        request.session["portal_language"] = senior.preferred_language
+        request.session["senior_activity"] = timezone.now().timestamp()
+        return redirect("accounts:onboarding")
+    return render(request, "accounts/activation.html", {
+        "form": form,
+        "invalid": not valid,
+        "lang": "en",
+    }, status=400 if not valid else 200)
 
 
 @require_http_methods(["GET", "POST"])

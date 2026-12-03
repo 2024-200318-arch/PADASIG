@@ -1,0 +1,49 @@
+{% extends 'accounts/base.html' %}
+{% load static i18n portal_labels %}
+{% block page_class %}senior-auth-document{% endblock %}
+{% block page_language %}{{ lang }}{% endblock %}
+{% block body_class %} senior-auth-page {% block auth_page_class %}{% endblock %}{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'accounts/senior-auth.css' %}?v=20261201-tower-2">
+{% endblock %}
+{% block page_controls %}{% include 'accounts/includes/senior_auth_preferences.html' %}{% endblock %}
+{% block branding %}
+<div class="login-tower" aria-hidden="true">
+  <img class="login-tower__img login-tower__img--dark" data-login-tower-theme="dark" data-src="{% static 'accounts/images/login/tower-dots-dark.svg' %}" alt="" width="306" height="720" decoding="async" fetchpriority="low">
+  <img class="login-tower__img login-tower__img--light" data-login-tower-theme="light" data-src="{% static 'accounts/images/login/tower-dots-light.svg' %}" alt="" width="306" height="720" decoding="async" fetchpriority="low">
+</div>
+{% endblock %}
+{% block card_header %}<div class="senior-auth-logo-wrap"><span class="senior-auth-logo" role="img" aria-label="PADASIG" style="--senior-logo-light: url('{% static 'osca/images/padasig-logo-light.png' %}'); --senior-logo-dark: url('{% static 'osca/images/padasig-logo-dark.png' %}');"></span></div>{% endblock %}
+{% block content %}{% block auth_content %}{% endblock %}{% endblock %}
+{% block footer %}
+<footer class="senior-auth-footer"><button type="button" class="senior-auth-privacy-link" id="open-privacy">{% trans 'Data Privacy Notice' %}</button></footer>
+<dialog id="login-privacy" class="senior-auth-dialog" aria-labelledby="privacy-title"><h2 id="privacy-title">{% trans 'Data Privacy Notice' %}</h2><p>{% trans 'PADASIG aims to comply with the Data Privacy Act of 2012 (RA 10173).' %}</p><p>{% label 'Para sa mga tanong tungkol sa batayang legal, mga safeguard, retention period, o opisyal na privacy contact, makipag-ugnayan sa OSCA.' 'For questions about the legal basis, safeguards, retention period, or official privacy contact, please contact OSCA.' %}</p><form method="dialog"><button class="senior-auth-dialog-close" type="submit">{% trans 'Close' %}</button></form></dialog>
+{% block compatibility_hooks %}{% endblock %}
+<script>
+(() => {
+  const towerImages = [...document.querySelectorAll('[data-login-tower-theme]')];
+  const towerViewport = window.matchMedia('(min-width: 900px)');
+  const syncTowerArtwork = (theme) => {
+    towerImages.forEach((image) => {
+      const isActive = towerViewport.matches && image.dataset.loginTowerTheme === theme;
+      if (isActive && !image.getAttribute('src')) image.setAttribute('src', image.dataset.src);
+      if (!isActive) image.removeAttribute('src');
+    });
+  };
+  syncTowerArtwork(document.documentElement.dataset.seniorTheme === 'dark' ? 'dark' : 'light');
+  document.addEventListener('senior:themechange', (event) => syncTowerArtwork(event.detail.theme));
+  towerViewport.addEventListener('change', () => syncTowerArtwork(document.documentElement.dataset.seniorTheme));
+
+  const languageMenu = document.querySelector('[data-language-menu]');
+  if (languageMenu) {
+    const summary = languageMenu.querySelector('summary');
+    const options = [...languageMenu.querySelectorAll('[role="option"]')];
+    languageMenu.addEventListener('toggle', () => { summary.setAttribute('aria-expanded', String(languageMenu.open)); if (languageMenu.open) (options.find((option) => option.getAttribute('aria-selected') === 'true') || options[0]).focus(); });
+    languageMenu.addEventListener('keydown', (event) => { const index = options.indexOf(document.activeElement); if (event.key === 'Escape') { event.preventDefault(); languageMenu.open = false; summary.focus(); return; } if (index < 0 || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return; event.preventDefault(); const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length; options[next].focus(); });
+  }
+  const themeButton = document.querySelector('.senior-auth-theme');
+  const updateThemeLabel = () => { if (themeButton) themeButton.setAttribute('aria-label', document.documentElement.dataset.seniorTheme === 'dark' ? themeButton.dataset.lightLabel : themeButton.dataset.darkLabel); };
+  document.addEventListener('senior:themechange', updateThemeLabel); updateThemeLabel();
+})();
+</script>
+{% endblock %}

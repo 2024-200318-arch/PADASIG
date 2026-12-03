@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import time, timedelta
 from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
@@ -43,6 +43,7 @@ class SeniorAnnouncementViewsTests(TestCase):
             benefit=benefit, title=title, body=f"Details for {title}", post_type="main",
             publish_date=self.today + timedelta(days=publish_offset),
             payout_date=self.today + timedelta(days=payout_offset),
+            payout_start_time=time(9), payout_end_time=time(16),
             required_documents=requirements, proxy_requirements="Authorization letter",
             venue="Demo Hall", is_published=published, created_by=self.staff,
             list_file="beneficiary_lists/list.csv" if has_list else "",
@@ -62,12 +63,22 @@ class SeniorAnnouncementViewsTests(TestCase):
         self.assertContains(response, 'id="announcement-search"')
         self.assertContains(response, 'data-search-empty hidden')
         self.assertContains(response, f'data-post-detail="{visible.pk}"')
+        self.assertContains(response, 'class="post-see-more"')
+        self.assertNotContains(response, 'data-lucide="maximize-2"')
+
+    def test_documents_and_announcements_share_the_aligned_content_container(self):
+        for path in ("/portal/documents/", "/portal/announcements/"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertContains(response, 'class="section-content"', count=1)
+                self.assertContains(response, 'class="section-page-head"', count=1)
 
     def test_page_uses_database_empty_state_when_there_are_no_posts(self):
         response = self.client.get("/portal/announcements/")
         self.assertContains(response, "Wala pang anunsiyo")
         self.assertNotContains(response, 'data-search-empty')
         self.assertNotContains(response, 'id="announcement-search"')
+        self.assertNotContains(response, 'data-lucide="maximize-2"')
 
     def test_tags_come_only_from_list_derived_record(self):
         no_list = self.post("General post", benefit=None)
@@ -146,7 +157,7 @@ class SeniorAnnouncementViewsTests(TestCase):
         self.assertContains(response, "Petsa")
         self.assertContains(response, "Oras")
         self.assertContains(response, "Lugar")
-        self.assertContains(response, "Ipapahayag pa")
+        self.assertContains(response, "9:00 AM")
         self.assertContains(response, "Tingnan ang Larawan", count=1)
         self.assertContains(
             response,

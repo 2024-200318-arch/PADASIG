@@ -1,5 +1,8 @@
 import secrets
 import mimetypes
+import csv
+import io
+from django.conf import settings
 from collections import defaultdict
 from urllib.parse import urlencode
 from django.contrib import messages
@@ -10,14 +13,15 @@ from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from django.db.models import Count, Max, Q
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.cache import never_cache
-from accounts.models import Senior, ChangeLog, AdministrativeAudit
-from accounts.forms import SeniorCreationForm
+from accounts.models import Senior, ChangeLog, AdministrativeAudit, BulkSeniorImport, SeniorInvitation
+from accounts.registration import create_senior_account
 from accounts.administration import (
     account_state,
     audit,
@@ -33,6 +37,13 @@ from announcements.models import Announcement, AnnouncementAuditLog, InclusionRe
 from announcements.reporting import poster_presentation
 from .access import OSCAMemberRequiredMixin
 from .account_forms import SeniorRecordForm, StaffRecordForm, ActivityFilterForm
+from .bulk_registration import (
+    CSV_COLUMNS,
+    BulkRegistrationError,
+    create_accounts_from_batch,
+    create_validation_batch,
+    retry_failed_invitations,
+)
 
 
 def page(request, records):
@@ -131,19 +142,140 @@ class SeniorCreateView(AccountView):
                     if AdministrativeAudit.objects.filter(actor=request.user,action='account_created',details__request_key=token['key']).exists():
                         raise ValidationError('This registration was already completed. Find the account in Senior Accounts.')
                     password = secrets.token_urlsafe(18)
-                    # Existing creation service sets hashed credentials and required first-login gates.
-                    creator = SeniorCreationForm({'initial_password':password})
-                    creator.cleaned_data = {'initial_password':password}
-                    senior = form.save(commit=False); creator.create_user(senior)
-                    senior.user.email = form.cleaned_data['email']; senior.user.save(update_fields=['email'])
-                    senior.save()
-                    audit(request.user,senior.user,'account_created')
-                    log = AdministrativeAudit.objects.filter(actor=request.user,target=senior.user,action='account_created').latest('pk')
-                    log.details = {'request_key':token['key']}; log.save(update_fields=['details'])
+                    senior = create_senior_account(
+                        actor=request.user,
+                        data=form.cleaned_data,
+                        password=password,
+                        audit_details={"request_key": token["key"], "source": "manual_registration"},
+                    )
                 return render(request,'osca/credential_result.html',{'password':password,'account':senior.senior_id,'destination':reverse('osca:senior_detail',args=[senior.pk])})
             except (IntegrityError, ValidationError) as error:
                 form.add_error(None, 'This Senior ID or account username already exists.' if isinstance(error,IntegrityError) else error)
         return self.show(request,form,token['key'],422)
+
+
+class BulkSeniorUploadView(AccountView):
+    steps = [(1, "Upload CSV"), (2, "Review & Validate"), (3, "Create & Notify")]
+
+    def render_page(self, request, *, batch=None, status=200):
+        return render(request, "osca/senior_bulk.html", {
+            "steps": self.steps,
+            "current_step": 1,
+            "batch": batch,
+            "max_rows": settings.BULK_REGISTRATION_MAX_ROWS,
+        }, status=status)
+
+    def get(self, request):
+        BulkSeniorImport.objects.filter(
+            created_by=request.user,
+            status=BulkSeniorImport.Status.VALIDATED,
+            expires_at__lte=timezone.now(),
+        ).update(validated_payload=[], status=BulkSeniorImport.Status.INVALID)
+        return self.render_page(request)
+
+    def post(self, request):
+        upload = request.FILES.get("csv_file")
+        if not upload:
+            return self.render_page(request, batch={"file_error": "Select a UTF-8 CSV file."}, status=422)
+        batch = create_validation_batch(actor=request.user, upload=upload)
+        if batch.status == BulkSeniorImport.Status.INVALID:
+            return self.render_page(request, batch=batch, status=422)
+        return redirect("osca:senior_bulk_review", batch_id=batch.pk)
+
+
+class BulkSeniorTemplateView(AccountView):
+    def get(self, request):
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(CSV_COLUMNS)
+        response = HttpResponse("\ufeff" + output.getvalue(), content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = 'attachment; filename="padasig-senior-registration-template.csv"'
+        return response
+
+
+class BulkSeniorErrorReportView(AccountView):
+    def get(self, request, batch_id):
+        batch = get_object_or_404(BulkSeniorImport, pk=batch_id, created_by=request.user)
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(["row_number", "affected_field", "validation_message"])
+        for error in batch.validation_errors:
+            writer.writerow([error.get("row", ""), error.get("field", ""), error.get("message", "")])
+        response = HttpResponse("\ufeff" + output.getvalue(), content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="bulk-registration-errors-{batch.pk}.csv"'
+        return response
+
+
+class BulkSeniorReviewView(AccountView):
+    steps = BulkSeniorUploadView.steps
+
+    def get_batch(self, request, batch_id):
+        return get_object_or_404(BulkSeniorImport, pk=batch_id, created_by=request.user)
+
+    def get(self, request, batch_id):
+        batch = self.get_batch(request, batch_id)
+        if batch.status == BulkSeniorImport.Status.CREATED:
+            return redirect("osca:senior_bulk_result", batch_id=batch.pk)
+        if batch.status != BulkSeniorImport.Status.VALIDATED or batch.expires_at <= timezone.now():
+            messages.error(request, "This import expired or is no longer valid. Upload the CSV again.")
+            return redirect("osca:senior_bulk")
+        return render(request, "osca/senior_bulk.html", {
+            "steps": self.steps, "current_step": 2, "batch": batch,
+            "preview_rows": batch.validated_payload,
+        })
+
+
+class BulkSeniorCreateView(BulkSeniorReviewView):
+    def post(self, request, batch_id):
+        batch = self.get_batch(request, batch_id)
+        if request.POST.get("confirm") != "yes":
+            return render(request, "osca/senior_bulk.html", {
+                "steps": self.steps, "current_step": 2, "batch": batch,
+                "preview_rows": batch.validated_payload,
+                "confirmation_error": "Confirm that you reviewed the validated records.",
+            }, status=422)
+        try:
+            create_accounts_from_batch(actor=request.user, batch_id=batch.pk)
+        except (BulkRegistrationError, IntegrityError) as error:
+            messages.error(request, "The import was not created. Account data changed after validation; upload the CSV again.")
+            if isinstance(error, BulkRegistrationError) and error.row_errors:
+                batch.validation_errors = error.row_errors
+            batch.status = BulkSeniorImport.Status.INVALID
+            batch.validated_payload = []
+            batch.save(update_fields=["validation_errors", "status", "validated_payload"])
+            return redirect("osca:senior_bulk")
+        return redirect("osca:senior_bulk_result", batch_id=batch.pk)
+
+
+class BulkSeniorResultView(BulkSeniorReviewView):
+    def get(self, request, batch_id):
+        batch = self.get_batch(request, batch_id)
+        if batch.status != BulkSeniorImport.Status.CREATED:
+            return redirect("osca:senior_bulk_review", batch_id=batch.pk)
+        counts = batch.invitations.aggregate(
+            sent=Count("pk", filter=Q(status=SeniorInvitation.Status.SENT)),
+            pending=Count("pk", filter=Q(status__in=[SeniorInvitation.Status.PENDING, SeniorInvitation.Status.PROCESSING])),
+            failed=Count("pk", filter=Q(status=SeniorInvitation.Status.FAILED)),
+        )
+        return render(request, "osca/senior_bulk.html", {
+            "steps": self.steps, "current_step": 3, "batch": batch,
+            "invitation_counts": counts,
+        })
+
+
+class BulkSeniorRetryView(BulkSeniorReviewView):
+    def post(self, request, batch_id):
+        batch = self.get_batch(request, batch_id)
+        if batch.status != BulkSeniorImport.Status.CREATED:
+            raise Http404
+        retry_count = retry_failed_invitations(batch)
+        AdministrativeAudit.objects.create(
+            actor=request.user,
+            action="bulk_invitation_retry_requested",
+            details={"batch_id": str(batch.pk), "invitations_queued": retry_count},
+        )
+        messages.success(request, f"{retry_count} failed invitation(s) queued for retry.")
+        return redirect("osca:senior_bulk_result", batch_id=batch.pk)
 
 
 class SeniorEditView(AccountView):
@@ -211,11 +343,29 @@ class AccountActionView(AccountView):
 
 class StaffView(AccountView):
     def get(self,request):
-        records=page(request,get_user_model().objects.filter(is_staff=True).order_by('username'))
+        users=get_user_model()
+        records=page(request,users.objects.filter(is_staff=True).order_by('username'))
+        administrator_filter=Q(is_superuser=True)|Q(groups__name='Administrator')
+        authorized_ids=set(users.objects.filter(administrator_filter).values_list('pk',flat=True).distinct())
+        active_administrator_ids=set(users.objects.filter(is_active=True,is_staff=True).filter(administrator_filter).values_list('pk',flat=True).distinct())
         for user in records:
-            user.authorized = user.is_superuser or user.groups.filter(name='Administrator').exists()
-            user.delete_allowed, user.delete_reason = deletion_eligibility(request.user,user,'staff')
-        return render(request,'osca/staff.html',{'page_obj':records})
+            user.authorized = user.pk in authorized_ids
+            user.deactivate_allowed, user.deactivate_reason = True, ''
+            if user.pk in active_administrator_ids and len(active_administrator_ids) == 1:
+                user.deactivate_allowed = False
+                user.deactivate_reason = 'The last active Administrator cannot be deactivated or removed.'
+            user.delete_allowed, user.delete_reason = True, ''
+            if request.user.pk == user.pk:
+                user.delete_allowed, user.delete_reason = False, 'You cannot delete your own account.'
+            elif user.is_superuser:
+                user.delete_allowed, user.delete_reason = False, 'Superuser and system maintenance accounts are protected.'
+            elif user.pk in active_administrator_ids and len(active_administrator_ids) == 1:
+                user.delete_allowed = False
+                user.delete_reason = 'The last active Administrator cannot be deactivated or removed.'
+        return render(request,'osca/staff.html',{
+            'page_obj':records,
+            'can_delete_administrators':request.user.has_perm('accounts.delete_user'),
+        })
 
 
 class AccountDeleteView(AccountView):

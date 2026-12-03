@@ -1,5 +1,6 @@
 asgiref==3.12.1
 Django==5.2.18
+google-genai==1.75.0
 Pillow==12.3.0
 psycopg==3.3.6
 psycopg-binary==3.3.6

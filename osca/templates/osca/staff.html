@@ -1,14 +1,64 @@
 {% extends 'osca/account_base.html' %}
 {% block account_content %}
-<header class="section-heading"><div><h1>Administrator Accounts</h1><p class="muted">Individual accounts share the Administrator role. Do not share passwords.</p></div><a class="button primary" href="{% url 'osca:staff_create' %}">Add Administrator</a></header>
-<div class="table-scroll" tabindex="0" role="region" aria-label="Administrators"><table><thead><tr><th>Username</th><th>Name</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-{% for account in page_obj %}<tr><th>{{ account.username }}</th><td>{{ account.get_full_name|default:'Not provided' }}</td><td>{{ account.is_active|yesno:'Enabled,Inactive' }}</td><td><div class="staff-account-actions">
-{% if not account.authorized %}<a href="{% url 'osca:account_action' 'staff' account.pk 'authorize' %}">Authorize Administrator</a>{% endif %}
-<a href="{% url 'osca:account_action' 'staff' account.pk 'reset' %}">Reset password</a>
-<a href="{% url 'osca:account_action' 'staff' account.pk account.is_active|yesno:'deactivate,activate' %}">{{ account.is_active|yesno:'Deactivate,Activate' }}</a>
-{% if account.delete_allowed %}<button class="staff-delete-action" type="button" data-account-delete-trigger data-delete-kind="staff" data-delete-url="{% url 'osca:account_delete' 'staff' account.pk %}" data-delete-name="{{ account.username }}" data-delete-full-name="{{ account.get_full_name }}" data-delete-confirmation="{{ account.username }}">{% include 'osca/components/icon.html' with name='trash' %}<span>Delete</span></button>{% else %}<span class="staff-delete-action is-disabled" aria-disabled="true" tabindex="0" title="{{ account.delete_reason }}">{% include 'osca/components/icon.html' with name='trash' %}<span>Delete</span></span>{% endif %}
-</div></td></tr>{% empty %}<tr><td colspan="4">No administrator accounts.</td></tr>{% endfor %}
-</tbody></table></div>
+<header class="section-heading staff-page-heading">
+  <div>
+    <h1>Administrator Accounts</h1>
+    <p class="muted">Individual accounts share the Administrator role. Do not share passwords.</p>
+  </div>
+  <a class="button primary staff-add-button" href="{% url 'osca:staff_create' %}">{% include 'osca/components/icon.html' with name='user-plus' %}<span>Add Administrator</span></a>
+</header>
+<div class="table-scroll staff-account-table" tabindex="0" role="region" aria-label="Administrators">
+  <table>
+    <thead><tr><th>Username</th><th>Name</th><th>Status</th><th class="staff-actions-heading">Actions</th></tr></thead>
+    <tbody>
+    {% for account in page_obj %}
+      <tr>
+        <th>{{ account.username }}</th>
+        <td>{{ account.get_full_name|default:'Not provided' }}</td>
+        <td>{{ account.is_active|yesno:'Enabled,Inactive' }}</td>
+        <td class="staff-actions-cell">
+          <div class="staff-account-actions" data-staff-actions>
+            <button class="staff-actions-trigger" type="button" aria-expanded="false" aria-controls="staff-actions-menu-{{ account.pk }}" aria-label="Actions for administrator {{ account.username }}" data-staff-actions-trigger>
+              {% include 'osca/components/icon.html' with name='more' %}<span>Actions</span>
+            </button>
+            <div class="staff-actions-menu" id="staff-actions-menu-{{ account.pk }}" role="menu" aria-label="Actions for {{ account.username }}" data-staff-actions-menu hidden>
+              {% if not account.authorized %}
+              <a class="staff-action-item is-authorize" role="menuitem" href="{% url 'osca:account_action' 'staff' account.pk 'authorize' %}">{% include 'osca/components/icon.html' with name='shield-check' %}<span>Authorize Administrator</span></a>
+              {% endif %}
+              <a class="staff-action-item" role="menuitem" href="{% url 'osca:account_action' 'staff' account.pk 'reset' %}">{% include 'osca/components/icon.html' with name='key' %}<span>Reset password</span></a>
+              {% if account.is_active %}
+                {% if account.deactivate_allowed %}
+                <a class="staff-action-item is-deactivate" role="menuitem" href="{% url 'osca:account_action' 'staff' account.pk 'deactivate' %}">{% include 'osca/components/icon.html' with name='user-minus' %}<span>Deactivate</span></a>
+                {% else %}
+                <div class="staff-action-disabled">
+                  <button class="staff-action-item is-deactivate" type="button" role="menuitem" aria-disabled="true" aria-describedby="staff-deactivate-reason-{{ account.pk }}" disabled>{% include 'osca/components/icon.html' with name='user-minus' %}<span>Deactivate</span></button>
+                  <p id="staff-deactivate-reason-{{ account.pk }}">{{ account.deactivate_reason }}</p>
+                </div>
+                {% endif %}
+              {% else %}
+              <a class="staff-action-item is-activate" role="menuitem" href="{% url 'osca:account_action' 'staff' account.pk 'activate' %}">{% include 'osca/components/icon.html' with name='user-check' %}<span>Activate</span></a>
+              {% endif %}
+              {% if can_delete_administrators %}
+              <div class="staff-actions-divider" aria-hidden="true"></div>
+                {% if account.delete_allowed %}
+                <button class="staff-action-item is-delete" type="button" role="menuitem" data-account-delete-trigger data-delete-kind="staff" data-delete-url="{% url 'osca:account_delete' 'staff' account.pk %}" data-delete-name="{{ account.username }}" data-delete-full-name="{{ account.get_full_name }}" data-delete-confirmation="{{ account.username }}">{% include 'osca/components/icon.html' with name='trash' %}<span>Delete</span></button>
+                {% else %}
+                <div class="staff-action-disabled">
+                  <button class="staff-action-item is-delete" type="button" role="menuitem" aria-disabled="true" aria-describedby="staff-delete-reason-{{ account.pk }}" disabled>{% include 'osca/components/icon.html' with name='trash' %}<span>Delete</span></button>
+                  <p id="staff-delete-reason-{{ account.pk }}">{{ account.delete_reason }}</p>
+                </div>
+                {% endif %}
+              {% endif %}
+            </div>
+          </div>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="4">No administrator accounts.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% include 'osca/components/pagination.html' %}
 {% include 'osca/components/account_delete_dialog.html' %}
 {% endblock %}

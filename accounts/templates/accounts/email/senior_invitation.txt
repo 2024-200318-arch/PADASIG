@@ -1,0 +1,12 @@
+Welcome to PADASIG.
+
+An OSCA administrator created your senior citizen portal account.
+
+Senior Citizen ID: {{ senior.senior_id }}
+
+Create your password and activate your account using this secure link:
+{{ activation_url }}
+
+This link is single-use and expires in approximately {{ expiry_hours }} hours. After setting your password, PADASIG will guide you through profile setup and the Data Privacy Notice.
+
+If you did not expect this invitation, contact Pasig City OSCA and do not open the link.

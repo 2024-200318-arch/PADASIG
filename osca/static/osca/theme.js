@@ -8,10 +8,35 @@
   const storePreference = (value) => {
     try { localStorage.setItem(key, value); } catch (_) { /* Keep the active session theme. */ }
   };
+  const syncThemeLogos = (theme) => {
+    document.querySelectorAll('[data-theme-logo]').forEach((logo) => {
+      const source = theme === 'dark' ? logo.dataset.darkSrc : logo.dataset.lightSrc;
+      if (!source) return;
+      if (logo.dataset.logoTheme === theme && logo.getAttribute('src') === source) return;
+
+      delete logo.dataset.logoTheme;
+      const reveal = () => {
+        if (logo.getAttribute('src') === source) logo.dataset.logoTheme = theme;
+      };
+      if (logo.getAttribute('src') !== source) {
+        logo.addEventListener('load', reveal, { once: true });
+        logo.setAttribute('src', source);
+      }
+      if (logo.complete) reveal();
+
+      [logo.dataset.lightSrc, logo.dataset.darkSrc].forEach((candidate) => {
+        if (candidate && candidate !== source) {
+          const preload = new Image();
+          preload.src = candidate;
+        }
+      });
+    });
+  };
   const applyTheme = (theme, persist = false) => {
     const next = theme === 'dark' ? 'dark' : 'light';
     root.dataset.oscaTheme = next;
     root.style.colorScheme = next;
+    syncThemeLogos(next);
     if (persist) storePreference(next);
     document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
       const willUseLight = next === 'dark';

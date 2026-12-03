@@ -1,11 +1,10 @@
 {% load static portal_labels %}
 <aside class="portal-sidebar">
-  <a class="portal-brand" href="{% url 'accounts:portal' %}" aria-label="PADASIG Dashboard"><img src="{% static 'accounts/images/padasig.png' %}" alt="PADASIG"></a>
+  <a class="portal-brand" href="{% url 'accounts:portal' %}" aria-label="PADASIG Dashboard"><span class="senior-theme-logo" aria-hidden="true"><img class="senior-theme-logo-light" src="{% static 'osca/images/padasig-logo-light.png' %}" alt=""><img class="senior-theme-logo-dark" src="{% static 'osca/images/padasig-logo-dark.png' %}" alt=""></span></a>
   <nav class="portal-navigation" aria-label="{% label 'Pangunahing nabigasyon' 'Main navigation' %}">
     <a href="{% url 'accounts:portal' %}"{% if request.resolver_match.url_name == 'portal' %} class="active" aria-current="page"{% endif %}><i data-lucide="house" aria-hidden="true"></i><span><strong>{% label 'Aking Biyaya' 'Dashboard' %}</strong><small>Dashboard</small></span></a>
     <a href="{% url 'accounts:documents' %}"{% if request.resolver_match.url_name == 'documents' %} class="active" aria-current="page"{% endif %}><i data-lucide="files" aria-hidden="true"></i><span><strong>{% label 'Mga Kailangang Dalhin' 'Documents' %}</strong><small>{% label 'Mga dokumento' 'Requirements' %}</small></span></a>
     <a href="{% url 'accounts:announcements' %}"{% if request.resolver_match.url_name == 'announcements' %} class="active" aria-current="page"{% endif %}><i data-lucide="megaphone" aria-hidden="true"></i><span><strong>{% label 'Mga Anunsiyo' 'Announcements' %}</strong><small>{% label 'Lahat ng post' 'All posts' %}</small></span></a>
     <a href="{% url 'accounts:profile' %}"{% if request.resolver_match.url_name == 'profile' %} class="active" aria-current="page"{% endif %}><i data-lucide="user-round" aria-hidden="true"></i><span><strong>{% label 'Aking Impormasyon' 'Profile' %}</strong><small>Profile</small></span></a>
-    <span class="nav-upcoming"><i data-lucide="circle-help" aria-hidden="true"></i><span><strong>{% label 'Tulong at Suporta' 'Help & Support' %}</strong><small>{% label 'Susunod na yugto' 'Coming later' %}</small></span></span>
   </nav>
 </aside>

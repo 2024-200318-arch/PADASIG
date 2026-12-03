@@ -1,0 +1,25 @@
+{% load i18n %}
+<div class="senior-auth-preferences" aria-label="{% trans 'Display preferences' %}">
+  <details class="senior-auth-language" data-language-menu>
+    <summary class="senior-auth-chip" aria-label="{% trans 'Choose language' %}" aria-haspopup="listbox" aria-expanded="false">
+      <span aria-hidden="true">
+        {% if lang == 'fil' %}
+        <svg class="senior-auth-flag" viewBox="0 0 32 20"><path fill="#0038A8" d="M0 0h32v10H0z"/><path fill="#CE1126" d="M0 10h32v10H0z"/><path fill="#fff" d="M0 0v20l14-10z"/><circle cx="4.4" cy="10" r="1.7" fill="#FCD116"/><g fill="#FCD116"><circle cx="2.4" cy="3" r=".8"/><circle cx="2.4" cy="17" r=".8"/><circle cx="11.2" cy="10" r=".8"/></g></svg>
+        {% else %}
+        <svg class="senior-auth-flag" viewBox="0 0 32 20"><rect width="32" height="20" rx="3" fill="#fff"/><path fill="#B22234" d="M0 0h32v2H0zm0 4h32v2H0zm0 4h32v2H0zm0 4h32v2H0zm0 4h32v2H0z"/><path fill="#3C3B6E" d="M0 0h14v10H0z"/><g fill="#fff"><circle cx="3" cy="2.5" r=".7"/><circle cx="7" cy="2.5" r=".7"/><circle cx="11" cy="2.5" r=".7"/><circle cx="5" cy="5" r=".7"/><circle cx="9" cy="5" r=".7"/><circle cx="3" cy="7.5" r=".7"/><circle cx="7" cy="7.5" r=".7"/><circle cx="11" cy="7.5" r=".7"/></g></svg>
+        {% endif %}
+      </span>
+      <span class="senior-auth-language-name">{% if lang == 'fil' %}Filipino{% else %}English{% endif %}</span>
+      <svg class="senior-auth-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </summary>
+    <form action="{% url 'accounts:language' %}" method="post" class="senior-auth-language-menu" role="listbox" aria-label="{% trans 'Language' %}">
+      {% csrf_token %}<input type="hidden" name="destination" value="{{ request.resolver_match.url_name }}">
+      <button name="language" value="en" lang="en" type="submit" role="option" aria-selected="{% if lang == 'en' %}true{% else %}false{% endif %}">English</button>
+      <button name="language" value="fil" lang="fil" type="submit" role="option" aria-selected="{% if lang == 'fil' %}true{% else %}false{% endif %}">Filipino</button>
+    </form>
+  </details>
+  <button class="senior-auth-chip senior-auth-theme" type="button" data-senior-theme-toggle data-dark-label="{% trans 'Switch to dark theme' %}" data-light-label="{% trans 'Switch to light theme' %}" aria-label="{% trans 'Switch to dark theme' %}" aria-pressed="false">
+    <svg class="senior-auth-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></svg>
+    <svg class="senior-auth-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>
+  </button>
+</div>

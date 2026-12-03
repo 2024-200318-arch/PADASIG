@@ -8,7 +8,7 @@
     <h1 data-copy-en="Senior accounts" data-copy-fil="Mga account ng senior">Senior accounts</h1>
     <p data-copy-en="Maintain account information and access." data-copy-fil="Panatilihin ang impormasyon at access ng account.">Maintain account information and access.</p>
   </div>
-  <a class="senior-add-button" href="{% url 'osca:senior_create' %}">{% include 'osca/components/icon.html' with name='plus' %}<span data-copy-en="Add senior" data-copy-fil="Magdagdag ng senior">Add senior</span></a>
+  <a class="senior-add-button" href="{% url 'osca:senior_create' %}" data-registration-choice>{% include 'osca/components/icon.html' with name='plus' %}<span data-copy-en="Add senior" data-copy-fil="Magdagdag ng senior">Add senior</span></a>
 </header>
 
 <nav class="senior-status-grid" aria-label="Filter senior accounts by status">
@@ -65,7 +65,7 @@
     {% if total == 0 %}
       <h2 data-copy-en="No senior accounts yet." data-copy-fil="Wala pang account ng senior.">No senior accounts yet.</h2>
       <p data-copy-en="Add a senior to create the first account." data-copy-fil="Magdagdag ng senior upang gawin ang unang account.">Add a senior to create the first account.</p>
-      <a class="button primary" href="{% url 'osca:senior_create' %}" data-copy-en="Add senior" data-copy-fil="Magdagdag ng senior">Add senior</a>
+      <a class="button primary" href="{% url 'osca:senior_create' %}" data-registration-choice data-copy-en="Add senior" data-copy-fil="Magdagdag ng senior">Add senior</a>
     {% elif q %}
       <h2 data-copy-en="No accounts match your search." data-copy-fil="Walang account na tumutugma sa paghahanap.">No accounts match your search.</h2>
       <a class="button secondary" href="{% url 'osca:seniors' %}" data-copy-en="Clear filters" data-copy-fil="I-clear ang mga filter">Clear filters</a>
@@ -76,4 +76,37 @@
   </div>
   {% endif %}
 </section>
+<dialog class="registration-choice-dialog" id="registration-choice-dialog" aria-labelledby="registration-choice-title" aria-describedby="registration-choice-description">
+  <form class="registration-choice-form" data-registration-choice-form>
+    <header class="registration-choice-header">
+      <span class="registration-choice-heading-icon" aria-hidden="true">{% include 'osca/components/icon.html' with name='users' %}</span>
+      <div>
+        <h2 id="registration-choice-title">Add senior accounts</h2>
+        <p id="registration-choice-description">Choose the registration method that matches your records.</p>
+      </div>
+      <button class="icon-button registration-choice-close" type="button" aria-label="Close registration options" data-registration-choice-close>{% include 'osca/components/icon.html' with name='close' %}</button>
+    </header>
+    <fieldset class="registration-choice-grid">
+      <legend class="sr-only">Registration method</legend>
+      <label class="registration-choice-card">
+        <input type="radio" name="registration_method" value="manual" data-registration-url="{% url 'osca:senior_create' %}">
+        <span class="registration-choice-indicator" aria-hidden="true"></span>
+        <span class="registration-choice-card-icon" aria-hidden="true">{% include 'osca/components/icon.html' with name='user-plus' %}</span>
+        <span class="registration-choice-copy"><strong>Manual registration</strong><span>Add one senior using the existing five-step workflow.</span></span>
+        <svg class="registration-choice-wave" viewBox="0 0 400 72" preserveAspectRatio="none" aria-hidden="true"><path d="M0 44C62 20 112 31 166 49s103 21 148 4 62-24 86-17v36H0Z"/><path d="M0 55c55-18 102-12 153 3s99 17 146 4 70-22 101-16v26H0Z"/></svg>
+      </label>
+      <label class="registration-choice-card">
+        <input type="radio" name="registration_method" value="bulk" data-registration-url="{% url 'osca:senior_bulk' %}">
+        <span class="registration-choice-indicator" aria-hidden="true"></span>
+        <span class="registration-choice-card-icon" aria-hidden="true">{% include 'osca/components/icon.html' with name='file-csv' %}</span>
+        <span class="registration-choice-copy"><strong>Bulk registration</strong><span>Upload a CSV, validate every row, then create accounts together.</span></span>
+        <svg class="registration-choice-wave" viewBox="0 0 400 72" preserveAspectRatio="none" aria-hidden="true"><path d="M0 44C62 20 112 31 166 49s103 21 148 4 62-24 86-17v36H0Z"/><path d="M0 55c55-18 102-12 153 3s99 17 146 4 70-22 101-16v26H0Z"/></svg>
+      </label>
+    </fieldset>
+    <footer class="registration-choice-actions">
+      <button class="button secondary" type="button" data-registration-choice-close>Cancel</button>
+      <button class="button primary" type="submit" disabled data-registration-choice-continue>Continue</button>
+    </footer>
+  </form>
+</dialog>
 {% endblock %}

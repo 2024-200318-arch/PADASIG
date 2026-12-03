@@ -131,10 +131,10 @@ body.staff-login {
 :root[data-osca-theme="dark"] .staff-auth-card { box-shadow: 0 24px 60px rgba(0, 0, 0, .32); }
 
 .staff-auth-logo-wrap { height: 80px; display: grid; place-items: center; margin-bottom: 26px; }
-.staff-auth-logo { display: block; max-width: 190px; width: auto; height: 80px; object-fit: contain; }
+.staff-auth-logo { grid-area: 1 / 1; display: block; max-width: 190px; width: auto; height: 80px; object-fit: contain; transform-origin: center; }
 .logo-dark { display: none; }
 :root[data-osca-theme="dark"] .logo-light { display: none; }
-:root[data-osca-theme="dark"] .logo-dark { display: block; }
+:root[data-osca-theme="dark"] .logo-dark { display: block; transform: scale(1.005); }
 
 .staff-auth-heading { text-align: center; margin-bottom: 28px; }
 .staff-auth-heading h1 { margin: 0 0 8px; color: var(--staff-text); font-size: 32px; line-height: 1.15; letter-spacing: -.025em; font-weight: 750; text-wrap: balance; }

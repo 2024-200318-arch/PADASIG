@@ -24,8 +24,8 @@ class SeniorSessionMiddleware:
         if match.namespace != "accounts":
             return None
         name = match.url_name
-        public = {"login", "language", "help", "logout", "home"}
-        api = name in {"session_status", "session_touch"}
+        public = {"login", "activate", "language", "help", "logout", "home"}
+        api = name in {"session_status", "session_touch", "chatbot"}
         if not request.user.is_authenticated:
             if name not in public:
                 return JsonResponse({"expired": True}, status=401) if api else redirect("accounts:login")

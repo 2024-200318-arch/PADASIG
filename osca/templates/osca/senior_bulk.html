@@ -1,0 +1,61 @@
+{% extends 'osca/account_base.html' %}{% load static %}
+{% block title %}Bulk senior registration | PADASIG OSCA{% endblock %}
+{% block body_class %}senior-bulk-page{% endblock %}
+{% block workspace_topbar %}<p class="dashboard-greeting">Welcome back, {{ user.get_short_name|default:user.get_username }} · Administrator</p>{% endblock %}
+{% block account_content %}
+<header class="senior-form-heading page-heading-cluster">
+  {% url 'osca:seniors' as senior_back_url %}
+  {% include 'osca/components/back_button.html' with back_href=senior_back_url back_label='Back to Senior Accounts' back_label_fil='Bumalik sa mga account ng senior' %}
+  <div><h1>Bulk registration</h1><p>Create senior accounts from a validated UTF-8 CSV file.</p></div>
+</header>
+{% include 'osca/components/message_banners.html' %}
+
+<ol class="stepper bulk-registration-stepper" aria-label="Bulk registration progress">
+  {% for number,label in steps %}
+  <li class="{% if number < current_step %}complete{% elif number == current_step %}active{% endif %}">
+    <button type="button" disabled><span class="step-circle"><span class="step-number">{{ number }}</span><svg class="step-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span><strong>{{ label }}</strong><span class="step-state">{% if number < current_step %}Completed{% elif number == current_step %}In progress{% else %}Pending{% endif %}</span></button>
+  </li>
+  {% endfor %}
+</ol>
+
+{% if current_step == 1 %}
+<section class="bulk-panel" aria-labelledby="bulk-upload-title">
+  <header><h2 id="bulk-upload-title">Upload senior records</h2><p>Use the PADASIG template. The entire import is rejected if any row is invalid.</p></header>
+  {% if batch.file_error %}<p class="field-error" role="alert">{{ batch.file_error }}</p>{% endif %}
+  {% if batch.validation_errors %}
+  <div class="bulk-validation-alert" role="alert"><div><strong>Validation failed. No accounts were created.</strong><p>Correct every reported row, then upload the CSV again.</p></div><a class="button secondary" href="{% url 'osca:senior_bulk_errors' batch.pk %}">Download error report</a></div>
+  <dl class="bulk-summary-grid"><div><dt>Total records</dt><dd>{{ batch.total_records }}</dd></div><div><dt>Valid records</dt><dd>{{ batch.valid_records }}</dd></div><div><dt>Invalid records</dt><dd>{{ batch.invalid_records }}</dd></div><div><dt>Duplicate records</dt><dd>{{ batch.duplicate_records }}</dd></div></dl>
+  {% endif %}
+  <form method="post" enctype="multipart/form-data" data-bulk-upload-form>{% csrf_token %}
+    <label class="bulk-drop-zone" data-bulk-drop-zone for="bulk-csv">
+      <span class="bulk-upload-icon" aria-hidden="true">{% include 'osca/components/icon.html' with name='document' %}</span>
+      <strong>Drag and drop your CSV file here</strong><span>UTF-8 CSV · Maximum {{ max_rows }} records</span>
+      <span class="button primary">Browse files</span>
+      <input id="bulk-csv" name="csv_file" type="file" accept=".csv,text/csv" required data-bulk-file-input>
+      <span class="bulk-file-name" data-bulk-file-name aria-live="polite">No file selected</span>
+    </label>
+    <div class="bulk-actions"><a class="button secondary" href="{% url 'osca:senior_bulk_template' %}">Download CSV template</a><button class="button primary" type="submit" data-bulk-submit>Upload and validate</button></div>
+  </form>
+</section>
+{% elif current_step == 2 %}
+<section class="bulk-panel" aria-labelledby="bulk-review-title">
+  <header><h2 id="bulk-review-title">Review validated records</h2><p>All {{ batch.total_records }} records passed server-side validation. Confirm before account creation.</p></header>
+  <dl class="bulk-summary-grid"><div><dt>Total records</dt><dd>{{ batch.total_records }}</dd></div><div><dt>Valid records</dt><dd>{{ batch.valid_records }}</dd></div><div><dt>Invalid records</dt><dd>{{ batch.invalid_records }}</dd></div><div><dt>Duplicate records</dt><dd>{{ batch.duplicate_records }}</dd></div></dl>
+  <div class="bulk-preview-table" tabindex="0" role="region" aria-label="Validated senior records"><table><thead><tr><th>Senior ID</th><th>Full name</th><th>Date of birth</th><th>Barangay</th><th>Email</th><th>Mobile number</th></tr></thead><tbody>{% for row in preview_rows %}<tr><td>{{ row.senior_id }}</td><th scope="row">{{ row.full_name }}</th><td>{{ row.date_of_birth }}</td><td>{{ row.barangay }}</td><td>{{ row.email }}</td><td>{{ row.mobile_number }}</td></tr>{% endfor %}</tbody></table></div>
+  <form method="post" action="{% url 'osca:senior_bulk_create' batch.pk %}" class="bulk-confirm-form">{% csrf_token %}
+    {% if confirmation_error %}<p class="field-error" role="alert">{{ confirmation_error }}</p>{% endif %}
+    <label class="checkbox-label"><input type="checkbox" name="confirm" value="yes" required> I reviewed all validated records and confirm creation of {{ batch.total_records }} senior accounts.</label>
+    <div class="bulk-actions"><a class="button secondary" href="{% url 'osca:senior_bulk' %}">Cancel import</a><button class="button primary" type="submit" data-bulk-create>Create accounts and queue invitations</button></div>
+  </form>
+</section>
+{% else %}
+<section class="bulk-panel" aria-labelledby="bulk-complete-title">
+  <header><h2 id="bulk-complete-title">Accounts created</h2><p>The database transaction completed successfully. Invitations are delivered by the background queue processor.</p></header>
+  <dl class="bulk-summary-grid bulk-result-grid"><div><dt>Accounts created</dt><dd>{{ batch.total_records }}</dd></div><div><dt>Emails sent</dt><dd>{{ invitation_counts.sent }}</dd></div><div><dt>Pending emails</dt><dd>{{ invitation_counts.pending }}</dd></div><div><dt>Failed emails</dt><dd>{{ invitation_counts.failed }}</dd></div></dl>
+  {% if invitation_counts.failed %}<div class="bulk-validation-alert"><div><strong>Some invitations need another attempt.</strong><p>Retrying does not recreate accounts or resend successful invitations.</p></div><form method="post" action="{% url 'osca:senior_bulk_retry' batch.pk %}">{% csrf_token %}<button class="button secondary" type="submit">Retry failed invitations</button></form></div>{% endif %}
+  {% if invitation_counts.pending %}<p class="bulk-queue-note">Pending invitations will remain queued across server restarts.</p>{% endif %}
+  <div class="bulk-actions"><a class="button secondary" href="{% url 'osca:seniors' %}">View senior accounts</a><a class="button primary" href="{% url 'osca:senior_bulk' %}">Start another import</a></div>
+</section>
+{% endif %}
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'osca/bulk-registration.js' %}?v=20261203-1" defer></script>{% endblock %}

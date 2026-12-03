@@ -119,6 +119,28 @@ class SidebarNavigationRenderingTests(TestCase):
         self.assertEqual(html.count("data-language-picker"), 1)
         self.assertIn('class="workspace-topbar"', html)
         self.assertNotIn('class="sidebar-theme-toggle"', html)
+        self.assertNotIn("Django Admin", html)
+        self.assertNotIn("Management remains available here during the transition.", html)
+        self.assertIn('class="sidebar-bottom"', html)
+        self.assertEqual(html.count("data-theme-logo"), 1)
+        self.assertEqual(html.count('class="sidebar-logo"'), 1)
+        self.assertNotIn("sidebar-logo-light", html)
+        self.assertNotIn("sidebar-logo-dark", html)
+        self.assertIn("osca/images/padasig-logo-light.png", html)
+        self.assertIn("osca/images/padasig-logo-dark.png", html)
+        self.assertNotIn("--poster-top", html)
+        self.assertNotIn("--poster-bottom", html)
+        self.assertIn(reverse("osca:password"), html)
+        self.assertIn(reverse("osca:logout"), html)
+
+    def test_legacy_admin_remains_restricted_recovery_access(self):
+        self.assertEqual(self.client.get(reverse("admin:index")).status_code, 200)
+        unauthorized = get_user_model().objects.create_user(
+            "ordinary_staff", password="NavigationTest123!", is_staff=True
+        )
+        self.client.force_login(unauthorized)
+        response = self.client.get(reverse("admin:index"))
+        self.assertNotEqual(response.status_code, 200)
 
     def test_login_reuses_shared_foundation_and_theme_control(self):
         self.client.logout()

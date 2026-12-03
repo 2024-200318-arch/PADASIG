@@ -22,12 +22,11 @@
 <div class="announcement-read-grid" role="list" aria-label="Announcement revisions">
   {% for announcement in page_obj %}
   <article class="announcement-read-card{% if not announcement.total_records %} is-unread{% endif %}" role="listitem">
-    <div class="read-card-poster" style="--poster-edge:{{ announcement.poster_meta.edge }};--poster-bottom:{{ announcement.poster_meta.bottom }}">
-      <div class="read-card-image-zone{% if announcement.poster_meta.is_wide %} is-wide{% endif %}{% if not announcement.poster_url %} is-failed{% endif %}" data-read-poster-frame>
+    <div class="read-card-poster">
+      <div class="read-card-image-zone{% if not announcement.poster_url %} is-failed{% endif %}" data-read-poster-frame>
         {% if announcement.poster_url %}<img src="{{ announcement.poster_url }}" width="{{ announcement.poster_meta.width }}" height="{{ announcement.poster_meta.height }}" loading="lazy" decoding="async" alt="Poster for {{ announcement.title }}, revision {{ announcement.revision_number }}" data-read-poster>{% endif %}
         <span class="read-card-poster-fallback" aria-hidden="true">{% include 'osca/components/icon.html' with name='document' %}</span>
       </div>
-      <div class="read-card-fade" aria-hidden="true"></div>
     </div>
     <div class="read-card-body">
       <p class="read-card-revision" data-copy-en="REVISION {{ announcement.revision_number }}" data-copy-fil="REBISYON {{ announcement.revision_number }}">REVISION {{ announcement.revision_number }}</p>

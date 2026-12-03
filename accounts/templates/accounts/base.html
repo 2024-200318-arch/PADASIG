@@ -6,11 +6,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}PADASIG Portal{% endblock %}</title>
   <link rel="icon" type="image/png" href="{% static 'accounts/images/padasig.png' %}">
-  <link rel="stylesheet" href="{% static 'accounts/portal.css' %}?v=20261121-fixed-sidebar">
-  <link rel="stylesheet" href="{% static 'accounts/chatbox.css' %}?v=20261121-transparent-glow">
+  <script src="{% static 'accounts/senior-theme-init.js' %}?v=20261201-theme-1"></script>
+  <link rel="stylesheet" href="{% static 'accounts/portal.css' %}?v=20261202-announcement-cleanup">
+  <link rel="stylesheet" href="{% static 'accounts/chatbox.css' %}?v=20261202-navigation-performance">
   {% block extra_head %}{% endblock %}
-  <script src="{% static 'accounts/portal.js' %}" defer></script>
-  <script src="{% static 'accounts/chatbox.js' %}?v=20261121-placeholder" defer></script>
+  <link rel="stylesheet" href="{% static 'accounts/senior-theme.css' %}?v=20261202-announcement-cleanup">
+  <script src="{% static 'accounts/portal.js' %}?v=20261202-navigation-stability-2" defer></script>
+  <script src="{% static 'accounts/chatbox.js' %}?v=20261201-assistant-2" defer></script>
+  <script src="{% static 'accounts/senior-theme.js' %}?v=20261201-theme-1" defer></script>
 </head>
 <body class="text-{{ text_size }}{% block body_class %}{% endblock %}" style="--portal-font-size: {{ text_size }}%;" {% if senior %}data-session="true" data-idle="{{ idle_seconds }}"{% endif %}>
   <a class="skip-link" href="#main">{% label 'Pumunta sa nilalaman' 'Skip to content' %}</a>
@@ -19,7 +22,7 @@
     {% block branding %}
     <section class="brand-section" aria-label="PADASIG Portal">
       <div class="agency-logos">
-        <img class="padasig-logo" src="{% static 'accounts/images/padasig.png' %}" alt="PADASIG">
+        <span class="senior-theme-logo padasig-logo" role="img" aria-label="PADASIG"><img class="senior-theme-logo-light" src="{% static 'osca/images/padasig-logo-light.png' %}" alt=""><img class="senior-theme-logo-dark" src="{% static 'osca/images/padasig-logo-dark.png' %}" alt=""></span>
         <img class="agency-seal" src="{% static 'accounts/images/osca.png' %}" alt="OSCA Pasig City">
         <img class="agency-seal" src="{% static 'accounts/images/pension.png' %}" alt="Pasig City Local Senior Pension">
       </div>
@@ -34,13 +37,12 @@
         <div><i data-lucide="shield-check" aria-hidden="true"></i><strong>{% label 'Pribadong account' 'Private account' %}</strong><span>{% label 'Para sa inyong impormasyon' 'For your personal information' %}</span></div>
         <div><i data-lucide="hand-heart" aria-hidden="true"></i><strong>{% label 'Serbisyong may puso' 'Support with care' %}</strong><span>{% label 'Para sa ating mga senior' 'For our senior citizens' %}</span></div>
       </div>
-      <p class="development-note">{% label 'Development lamang. Gumamit ng kathang-isip na datos.' 'Development only. Use fictional data.' %}</p>
     </section>
 
     {% endblock %}
     <section class="auth-card" aria-labelledby="screen-title">
       {% block card_header %}<div class="card-top">
-        <img src="{% static 'accounts/images/padasig.png' %}" alt="PADASIG" class="card-logo">
+        <span class="senior-theme-logo card-logo" role="img" aria-label="PADASIG"><img class="senior-theme-logo-light" src="{% static 'osca/images/padasig-logo-light.png' %}" alt=""><img class="senior-theme-logo-dark" src="{% static 'osca/images/padasig-logo-dark.png' %}" alt=""></span>
         <form action="{% url 'accounts:language' %}" method="post" class="language-picker" aria-label="{% label 'Wika' 'Language' %}">
           {% csrf_token %}
           <input type="hidden" name="destination" value="{{ request.resolver_match.url_name }}">

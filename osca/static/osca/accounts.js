@@ -165,6 +165,41 @@
 })();
 
 (() => {
+  const dialog = document.querySelector('#registration-choice-dialog');
+  if (!dialog) return;
+  const form = dialog.querySelector('[data-registration-choice-form]');
+  const options = [...dialog.querySelectorAll('input[name="registration_method"]')];
+  const continueButton = dialog.querySelector('[data-registration-choice-continue]');
+  let trigger = null;
+  const selectedOption = () => options.find(option => option.checked);
+  const updateSelection = () => {
+    continueButton.disabled = !selectedOption();
+  };
+  document.querySelectorAll('[data-registration-choice]').forEach(link => {
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      trigger = link;
+      form.reset();
+      updateSelection();
+      dialog.showModal();
+      options[0]?.focus();
+    });
+  });
+  const close = () => dialog.close();
+  dialog.querySelectorAll('[data-registration-choice-close]').forEach(button => button.addEventListener('click', close));
+  options.forEach(option => option.addEventListener('change', updateSelection));
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const option = selectedOption();
+    if (!option) return;
+    window.location.assign(option.dataset.registrationUrl);
+  });
+  dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+  dialog.addEventListener('close', () => trigger?.focus());
+})();
+
+(() => {
   const dialog = document.querySelector('#account-delete-dialog');
   if (!dialog) return;
   const form = dialog.querySelector('[data-account-delete-form]');
@@ -230,4 +265,101 @@
     if (input.value !== expected) { event.preventDefault(); updateState(); input.focus(); return; }
     submit.disabled = true; submit.setAttribute('aria-busy', 'true'); submitLabel.textContent = copy[language()].deleting;
   });
+})();
+
+(() => {
+  const groups = [...document.querySelectorAll('[data-staff-actions]')];
+  if (!groups.length) return;
+  let openGroup = null;
+
+  const enabledItems = menu => [...menu.querySelectorAll('[role="menuitem"]')]
+    .filter(item => !item.disabled && item.getAttribute('aria-disabled') !== 'true');
+
+  const positionMenu = group => {
+    const trigger = group.querySelector('[data-staff-actions-trigger]');
+    const menu = group.querySelector('[data-staff-actions-menu]');
+    const margin = 12;
+    const gap = 8;
+    const rect = trigger.getBoundingClientRect();
+    const width = menu.offsetWidth;
+    const height = menu.offsetHeight;
+    const left = Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin));
+    const roomBelow = window.innerHeight - rect.bottom - margin;
+    const roomAbove = rect.top - margin;
+    const openAbove = roomBelow < height + gap && roomAbove > roomBelow;
+    const top = openAbove
+      ? Math.max(margin, rect.top - height - gap)
+      : Math.min(rect.bottom + gap, window.innerHeight - height - margin);
+    menu.style.left = `${left}px`;
+    menu.style.top = `${Math.max(margin, top)}px`;
+  };
+
+  const closeMenu = (group, restoreFocus = false) => {
+    if (!group) return;
+    const trigger = group.querySelector('[data-staff-actions-trigger]');
+    const menu = group.querySelector('[data-staff-actions-menu]');
+    menu.hidden = true;
+    menu.style.removeProperty('left');
+    menu.style.removeProperty('top');
+    trigger.setAttribute('aria-expanded', 'false');
+    if (openGroup === group) openGroup = null;
+    if (restoreFocus) trigger.focus();
+  };
+
+  const openMenu = (group, focusFirst = false) => {
+    if (openGroup && openGroup !== group) closeMenu(openGroup);
+    const trigger = group.querySelector('[data-staff-actions-trigger]');
+    const menu = group.querySelector('[data-staff-actions-menu]');
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    openGroup = group;
+    positionMenu(group);
+    if (focusFirst) enabledItems(menu)[0]?.focus();
+  };
+
+  groups.forEach(group => {
+    const trigger = group.querySelector('[data-staff-actions-trigger]');
+    const menu = group.querySelector('[data-staff-actions-menu]');
+    trigger.addEventListener('click', () => {
+      if (openGroup === group) closeMenu(group);
+      else openMenu(group);
+    });
+    trigger.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      event.preventDefault();
+      openMenu(group, true);
+      if (event.key === 'ArrowUp') enabledItems(menu).at(-1)?.focus();
+    });
+    menu.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMenu(group, true);
+        return;
+      }
+      const items = enabledItems(menu);
+      const current = items.indexOf(document.activeElement);
+      let next = null;
+      if (event.key === 'ArrowDown') next = items[(current + 1 + items.length) % items.length];
+      if (event.key === 'ArrowUp') next = items[(current - 1 + items.length) % items.length];
+      if (event.key === 'Home') next = items[0];
+      if (event.key === 'End') next = items.at(-1);
+      if (!next) return;
+      event.preventDefault();
+      next.focus();
+    });
+    menu.addEventListener('click', event => {
+      if (event.target.closest('[role="menuitem"]:not(:disabled)')) closeMenu(group);
+    });
+  });
+
+  document.addEventListener('click', event => {
+    if (openGroup && !event.target.closest('[data-staff-actions]')) closeMenu(openGroup);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && openGroup) closeMenu(openGroup, true);
+  });
+  window.addEventListener('resize', () => {
+    if (openGroup) positionMenu(openGroup);
+  });
+  document.addEventListener('scroll', () => closeMenu(openGroup), { capture: true, passive: true });
 })();

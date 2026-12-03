@@ -1,27 +1,59 @@
 {% load static portal_labels %}
-<aside class="padasig-chatbox" data-chatbox aria-label="PADASIG Chatbox">
-  <div class="chatbox-prompt" data-chatbox-prompt role="status" aria-live="polite" hidden>
-    <span>Have a question? Ask Padasig chatbox.</span>
-  </div>
-
-  <section class="chatbox-panel" id="padasig-chatbox-panel" data-chatbox-panel aria-labelledby="padasig-chatbox-title" hidden>
+<aside
+  class="padasig-chatbox"
+  data-chatbox
+  data-endpoint="{% url 'accounts:chatbot' %}"
+  data-error-message="{% label 'Hindi makakonekta ngayon. Subukan muli o gamitin ang mga pagpipilian.' 'I could not connect right now. Try again or use the options below.' %}"
+  data-you-label="{% label 'Kayo' 'You' %}"
+  data-assistant-label="PADASIG Assistant"
+  data-open-label="{% label 'Buksan ang PADASIG Assistant' 'Open PADASIG Assistant' %}"
+  data-close-label="{% label 'Isara ang PADASIG Assistant' 'Close PADASIG Assistant' %}"
+  data-empty-requirements="{% label 'Walang nakatalang requirements. Mangyaring kumpirmahin sa OSCA.' 'No requirements are recorded. Please confirm with OSCA.' %}"
+  data-published-label="{% label 'Inilathala' 'Published' %}"
+  data-payout-label="{% label 'Payout' 'Payout' %}"
+  data-amount-label="{% label 'Halaga' 'Amount' %}"
+>
+  <section class="chatbox-panel" id="padasig-chatbox-panel" data-chatbox-panel role="dialog" aria-modal="true" aria-labelledby="padasig-chatbox-title" hidden>
     <header class="chatbox-panel-header">
-      <img src="{% static 'accounts/images/padasig-chatbox.png' %}" alt="" aria-hidden="true">
-      <div>
-        <h2 id="padasig-chatbox-title">PADASIG Chatbox</h2>
-        <p>{% label 'Placeholder lamang' 'Placeholder only' %}</p>
+      <img src="{% static 'accounts/images/padasig-chatbox-256.png' %}" alt="" aria-hidden="true" width="256" height="256" decoding="async">
+      <div class="chatbox-heading">
+        <h2 id="padasig-chatbox-title">PADASIG Assistant</h2>
+        <p>{% label 'Inyong digital na gabay sa benepisyo' 'Your digital benefits assistant' %}</p>
       </div>
-      <button type="button" data-chatbox-close aria-label="{% label 'Isara ang chatbox' 'Close chatbox' %}">
-        <i data-lucide="x" aria-hidden="true"></i>
-      </button>
+      <button class="chatbox-icon-button" type="button" data-chatbox-clear aria-label="{% label 'Burahin ang usapan' 'Clear conversation' %}" title="{% label 'Burahin ang usapan' 'Clear conversation' %}"><i data-lucide="rotate-ccw" aria-hidden="true"></i></button>
+      <button class="chatbox-icon-button" type="button" data-chatbox-close aria-label="{% label 'Isara ang chatbox' 'Close chatbox' %}"><i data-lucide="x" aria-hidden="true"></i></button>
     </header>
-    <div class="chatbox-placeholder">
-      <i data-lucide="message-circle-more" aria-hidden="true"></i>
-      <p>{% label 'Wala pang konektadong chat API sa bersyong ito.' 'No chat API is connected in this version.' %}</p>
-    </div>
-  </section>
 
-  <button class="chatbox-launcher" type="button" data-chatbox-open aria-controls="padasig-chatbox-panel" aria-expanded="false" aria-label="{% label 'Buksan ang PADASIG Chatbox' 'Open PADASIG Chatbox' %}">
-    <img src="{% static 'accounts/images/padasig-chatbox.png' %}" alt="" aria-hidden="true">
+    <div class="chatbox-conversation" data-chatbox-conversation aria-live="polite" aria-relevant="additions">
+      <div class="chatbox-message chatbox-message-assistant" data-chatbox-welcome>
+        <span class="chatbox-sr-only">PADASIG Assistant:</span>
+        <div class="chatbox-bubble">
+          <strong>{% label 'Kumusta! Maligayang pagdating sa PADASIG.' 'Hello! Welcome to PADASIG.' %}</strong>
+          <p>{% label 'Matutulungan ko kayong tingnan ang pinakabagong benepisyo, status sa listahan, iskedyul ng payout, at mga kailangang dokumento.' 'I can help you check your latest benefits, inclusion status, payout schedule, and required documents.' %}</p>
+          <p>{% label 'Paano ko kayo matutulungan ngayon?' 'How can I help you today?' %}</p>
+        </div>
+      </div>
+      <div class="chatbox-quick-questions" data-chatbox-primary-actions aria-label="{% label 'Mga madalas itanong' 'Frequently asked questions' %}">
+        <button type="button" data-chatbox-intent="latest_announcement"><i data-lucide="sparkles" aria-hidden="true"></i><span>{% label 'Ano ang pinakabagong benepisyo?' 'What are the latest benefits?' %}</span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+        <button type="button" data-chatbox-intent="inclusion_status"><i data-lucide="circle-check" aria-hidden="true"></i><span>{% label 'Kasama ba ako sa pinakabagong benepisyo?' 'Am I included in the latest benefit?' %}</span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+        <button type="button" data-chatbox-intent="requirements_summary"><i data-lucide="files" aria-hidden="true"></i><span>{% label 'Anong mga dokumento ang kailangan kong dalhin?' 'What documents should I bring?' %}</span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+        <button type="button" data-chatbox-intent="payout_summary"><i data-lucide="calendar-clock" aria-hidden="true"></i><span>{% label 'Kailan at saan ang payout?' 'When and where is the payout?' %}</span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+      </div>
+    </div>
+
+    <div class="chatbox-typing" data-chatbox-typing role="status" hidden>
+      <span class="chatbox-typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>{% label 'Hinahanap ang opisyal na impormasyon…' 'Checking official information…' %}</span>
+    </div>
+    <form class="chatbox-composer" data-chatbox-form novalidate>
+      {% csrf_token %}
+      <label class="chatbox-sr-only" for="padasig-chatbox-input">{% label 'Magtanong' 'Ask a question' %}</label>
+      <textarea id="padasig-chatbox-input" data-chatbox-input rows="1" maxlength="300" placeholder="{% label 'Magtanong…' 'Ask a question…' %}"></textarea>
+      <button type="button" data-chatbox-send disabled aria-label="{% label 'Ipadala ang tanong' 'Send question' %}"><i data-lucide="send" aria-hidden="true"></i></button>
+    </form>
+    <p class="chatbox-source-note">{% label 'Impormasyon mula sa opisyal na tala ng OSCA.' 'Information from official OSCA records.' %}</p>
+  </section>
+  <button class="chatbox-launcher" type="button" data-chatbox-open aria-controls="padasig-chatbox-panel" aria-expanded="false" aria-label="{% label 'Buksan ang PADASIG Assistant' 'Open PADASIG Assistant' %}">
+    <img src="{% static 'accounts/images/padasig-chatbox-256.png' %}" alt="" aria-hidden="true" width="256" height="256" decoding="async">
   </button>
 </aside>

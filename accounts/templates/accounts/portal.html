@@ -4,7 +4,7 @@
 {% block branding %}{% endblock %}
 {% block card_header %}{% endblock %}
 {% block footer %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261124-avatar"><link rel="stylesheet" href="{% static 'accounts/avatar.css' %}?v=20261124"><link rel="stylesheet" href="{% static 'accounts/announcements.css' %}?v=20261121-contained-glow"><script src="{% static 'accounts/profile.js' %}" defer></script><script src="{% static 'accounts/avatar.js' %}?v=20261124" defer></script><script src="{% static 'accounts/announcements.js' %}?v=20261121-refine" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261124-avatar"><link rel="stylesheet" href="{% static 'accounts/avatar.css' %}?v=20261124"><link rel="stylesheet" href="{% static 'accounts/announcements.css' %}?v=20261202-dashboard-spacing"><script src="{% static 'accounts/profile.js' %}" defer></script><script src="{% static 'accounts/avatar.js' %}?v=20261124" defer></script><script src="{% static 'accounts/announcements.js' %}?v=20261121-refine" defer></script>{% endblock %}
 {% block content %}
 <div class="portal-shell">
   {% include 'accounts/includes/portal_sidebar.html' %}
@@ -17,7 +17,6 @@
         <button class="profile-icon-button dashboard-gear" type="button" data-open="settings-dialog" aria-label="{% label 'Mga setting' 'Settings' %}" title="{% label 'Mga setting' 'Settings' %}"><i data-lucide="settings" aria-hidden="true"></i></button>
         <a class="profile-button dashboard-edit" href="{% url 'accounts:profile' %}"><i data-lucide="pencil" aria-hidden="true"></i>{% label 'I-edit ang Profile' 'Edit Profile' %}</a>
       </section>
-      {% if demo %}<p class="portal-demo"><strong>DEMO</strong> {% label 'Kathang-isip na datos lamang.' 'Fictional data only.' %}</p>{% endif %}
       <section class="dashboard-benefit-section" aria-labelledby="benefits-heading">
         <h2 id="benefits-heading">{% label 'Buod ng benepisyo' 'Benefit overview' %}</h2>
         {% if dashboard_benefit %}{% with item=dashboard_benefit %}

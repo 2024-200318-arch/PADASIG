@@ -2,11 +2,12 @@
 {% load static portal_labels %}
 {% block body_class %} portal-page documents-page{% endblock %}
 {% block branding %}{% endblock %}{% block card_header %}{% endblock %}{% block footer %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261121-refine"><link rel="stylesheet" href="{% static 'accounts/announcements.css' %}?v=20261124-requirement-cards"><script src="{% static 'accounts/profile.js' %}" defer></script><script src="{% static 'accounts/documents.js' %}?v=20261124-requirement-images" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261121-refine"><link rel="stylesheet" href="{% static 'accounts/announcements.css' %}?v=20261202-section-alignment"><script src="{% static 'accounts/profile.js' %}" defer></script><script src="{% static 'accounts/documents.js' %}?v=20261124-requirement-images" defer></script>{% endblock %}
 {% block content %}
 <div class="portal-shell">
   {% include 'accounts/includes/portal_sidebar.html' %}
   <div class="portal-workspace section-workspace">
+    <div class="section-content">
     <header class="section-page-head">
       <div><p class="section-eyebrow">Pasig City OSCA</p><h1 id="screen-title">{% label 'Mga Kailangang Dalhin' 'Documents to Bring' %}</h1><p>{% label 'Tingnan ang mga dokumento para sa bawat programa.' 'Review the documents for each program.' %}</p></div>
       <button class="profile-icon-button" type="button" data-open="settings-dialog" aria-label="{% label 'Mga setting' 'Settings' %}" title="{% label 'Mga setting' 'Settings' %}"><i data-lucide="settings" aria-hidden="true"></i></button>
@@ -29,6 +30,7 @@
       {% endfor %}
     </div>
     {% else %}<div class="portal-panel portal-empty"><i data-lucide="files" aria-hidden="true"></i><p>{% label 'Wala pang listahan ng mga kailangang dalhin.' 'There are no document requirements yet.' %}</p></div>{% endif %}
+    </div>
     {% include 'accounts/includes/portal_mobile_nav.html' %}
   </div>
 </div>

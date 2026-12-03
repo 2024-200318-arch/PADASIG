@@ -1,0 +1,21 @@
+{% extends 'accounts/senior_auth_base.html' %}
+{% block title %}Activate senior account | PADASIG{% endblock %}
+{% block auth_page_class %}senior-activation-page{% endblock %}
+{% block auth_content %}
+<header class="senior-auth-heading">
+  <h1 id="screen-title">Activate your account</h1>
+  {% if invalid %}<p>This activation link is invalid or has expired.</p>{% else %}<p>Create a secure password to continue to PADASIG.</p>{% endif %}
+</header>
+{% if invalid %}
+<div class="senior-auth-session-note" role="alert">Ask OSCA to send a new invitation. Activation links are single-use and expire for your protection.</div>
+<a class="senior-auth-primary" href="{% url 'accounts:help' %}">Contact OSCA</a>
+{% else %}
+{% if form.errors %}<div class="senior-auth-session-note" role="alert">Please check both password fields and follow the password requirements.</div>{% endif %}
+<form method="post" class="senior-auth-form">
+  {% csrf_token %}
+  <div class="senior-auth-field"><label for="id_new_password1">New password</label>{{ form.new_password1 }}{{ form.new_password1.errors }}</div>
+  <div class="senior-auth-field"><label for="id_new_password2">Confirm new password</label>{{ form.new_password2 }}{{ form.new_password2.errors }}</div>
+  <button class="senior-auth-primary" type="submit">Set password and continue</button>
+</form>
+{% endif %}
+{% endblock %}

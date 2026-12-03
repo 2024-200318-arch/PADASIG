@@ -12,10 +12,10 @@
     </span>
     <strong class="post-card-title">{{ item.post.title }}</strong>
     {% if item.photo_url %}
-      <span class="post-card-photo"><img src="{{ item.photo_url }}" alt="{% label 'Flyer para sa' 'Flyer for' %} {{ item.post.title }}" loading="lazy"></span>
+      <span class="post-card-photo"><img src="{{ item.photo_url }}" alt="{% label 'Flyer para sa' 'Flyer for' %} {{ item.post.title }}" loading="lazy" decoding="async"></span>
     {% else %}
       <span class="post-card-photo post-photo-placeholder" aria-hidden="true"><i data-lucide="image"></i><span>OSCA</span></span>
     {% endif %}
-    <span class="post-see-more"><i data-lucide="maximize-2" aria-hidden="true"></i>{% label 'Tingnan ang anunsiyo' 'View announcement' %}</span>
+    <span class="post-see-more">{% label 'Tingnan ang anunsiyo' 'View announcement' %}</span>
   </button>
 </article>

@@ -401,7 +401,7 @@
     });
   });
   window.addEventListener('resize', closeActionMenus);
-  document.addEventListener('scroll', closeActionMenus, true);
+  document.addEventListener('scroll', closeActionMenus, { capture: true, passive: true });
   const removeDialog = document.getElementById('remove-announcement-dialog');
   const removeForm = document.getElementById('remove-announcement-form');
   const removeSubmit = document.getElementById('remove-dialog-submit');

@@ -1,9 +1,15 @@
-{% extends 'accounts/base.html' %}
-{% load portal_labels %}
-{% block content %}
-<header class="screen-heading"><p class="eyebrow">OSCA Help Desk</p><h2 id="screen-title">{% label 'Tulong sa inyong account' 'Help with your account' %}</h2><p>{% label 'Hindi kailangang gumawa ng bagong account.' 'You do not need to create a new account.' %}</p></header>
-<ol class="help-steps"><li>{% label 'Makipag-ugnayan sa OSCA Help Desk para sa tulong sa password.' 'Contact the OSCA Help Desk for password assistance.' %}</li><li>{% label 'Ihanda ang inyong Senior ID para sa beripikasyon ng kawani.' 'Have your Senior ID ready for staff verification.' %}</li><li>{% label 'Pagkatapos ng beripikasyon, magbibigay ang kawani ng paunang password. Papalitan ninyo ito sa susunod na pag-log in.' 'After verification, staff will provide a temporary password. You will replace it at your next login.' %}</li></ol>
-<p class="notice">{% label 'Huwag ibigay ang inyong kasalukuyang password. Walang SMS o awtomatikong password reset sa bersyong ito.' 'Do not share your current password. This version has no SMS or automatic password reset.' %}</p>
-{% include 'accounts/support.html' %}
-<a class="button secondary" href="{% url 'accounts:login' %}"><i data-lucide="arrow-left" aria-hidden="true"></i>{% label 'Bumalik sa pag-log in' 'Back to login' %}</a>
+{% extends 'accounts/senior_auth_base.html' %}
+{% load i18n %}
+{% block title %}{% trans 'Help with your account' %} | PADASIG{% endblock %}
+{% block auth_page_class %}senior-help-page{% endblock %}
+{% block auth_content %}
+<header class="senior-auth-heading senior-help-heading"><h1 id="screen-title">{% trans 'Help with your account' %}</h1><p>{% trans 'You do not need to create a new account.' %}</p></header>
+<ol class="senior-help-steps">
+  <li><span aria-hidden="true">1</span><p>{% trans 'Contact the OSCA Help Desk for password help.' %}</p></li>
+  <li><span aria-hidden="true">2</span><p>{% trans 'Prepare your Senior ID for staff verification.' %}</p></li>
+  <li><span aria-hidden="true">3</span><p>{% trans 'After verification, staff will give you a temporary password. You will change it the next time you log in.' %}</p></li>
+</ol>
+<p class="senior-help-notice">{% trans 'Never share your current password. This version has no SMS or automatic password reset.' %}</p>
+<div class="senior-help-desk"><span class="senior-help-icon" aria-hidden="true"><i data-lucide="headset"></i></span><div><strong>OSCA Help Desk</strong><a href="{{ OSCA_HELP_DESK_TEL }}">{{ OSCA_HELP_DESK_DISPLAY }}</a></div></div>
+<a class="senior-auth-secondary" href="{% url 'accounts:login' %}"><i data-lucide="arrow-left" aria-hidden="true"></i>{% trans 'Back to log in' %}</a>
 {% endblock %}

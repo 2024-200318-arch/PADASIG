@@ -9,7 +9,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: linear-gradient(90deg, rgba(255,255,255,.62), rgba(255,255,255,.8)), url("images/riverfront.png") center bottom / cover fixed;
+  background: linear-gradient(90deg, rgba(255,255,255,.62), rgba(255,255,255,.8)), url("images/riverfront.jpg") center bottom / cover;
   line-height: 1.5;
   letter-spacing: 0;
 }
@@ -50,7 +50,6 @@ h3 { font-size: 1.1em; margin-bottom: 8px; }
 .highlights svg { width: 28px; height: 28px; color: var(--navy); margin-bottom: 6px; }
 .highlights strong { font-size: .94rem; }
 .highlights span { font-size: .85rem; color: #304d6c; }
-.development-note { margin-top: auto; padding-top: 55px; font-size: .8rem; font-weight: 600; }
 .auth-card { background: white; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 16px 48px #123b8214; padding: 24px 32px; min-width: 0; }
 .card-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
 .card-logo { width: 92px; height: 66px; object-fit: contain; }
@@ -76,10 +75,6 @@ input::placeholder { color: #526984; opacity: 1; }
 .secondary { background: white; color: var(--navy); }
 .secondary:hover { background: #edf4fc; }
 .first-time, .password-rules { font-size: .87em; color: #425a77; margin-top: 16px; }
-.support { display: flex; align-items: flex-start; gap: 14px; padding: 16px 0 0; border-top: 1px solid #d9e4f0; margin-top: 18px; }
-.support > svg { width: 28px; height: 28px; margin-top: 3px; }
-.support p { margin: 2px 0; font-size: .88em; overflow-wrap: anywhere; }
-.support small { display: block; font-size: .78em; color: #425a77; }
 .notice { background: #edf4fc; color: #274468; border-left: 3px solid #6189b8; padding: 14px 16px; font-size: .9em; }
 .notice.error { background: #fff2f2; color: #842a2a; border-color: #a73c3c; }
 .notice span { display: block; margin-top: 8px; }
@@ -91,7 +86,6 @@ input::placeholder { color: #526984; opacity: 1; }
 .privacy-copy h3 { margin-top: 20px; }
 .help-steps { padding-left: 24px; }
 .help-steps li { margin-bottom: 18px; padding-left: 4px; }
-.support + .button { margin-top: 24px; }
 .success-message { padding: 12px 0; }
 .success-message > svg { width: 36px; height: 36px; margin-bottom: 16px; color: #123b82; }
 .site-footer { min-height: 68px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 40px; background: #113777; color: white; font-size: .78rem; }
@@ -117,7 +111,7 @@ dialog form { margin-top: 12px; }
   .agency-logos { justify-content: center; gap: 22px; min-height: 60px; }
   .padasig-logo { width: 86px; height: 64px; }
   .agency-seal { width: 50px; height: 50px; }
-  .brand-copy, .highlights, .development-note { display: none; }
+  .brand-copy, .highlights { display: none; }
   .auth-card { padding: 24px; }
   .site-footer { justify-content: center; text-align: center; padding: 18px 20px; }
 }
@@ -139,7 +133,7 @@ dialog form { margin-top: 12px; }
   color: var(--navy);
   display: flex;
   flex-direction: column;
-  background: linear-gradient(120deg, #e3f3ffb8, #f2f9ffb8), url("images/riverfront.png") center bottom / cover fixed;
+  background: linear-gradient(120deg, #e3f3ffb8, #f2f9ffb8), url("images/riverfront.jpg") center bottom / cover;
 }
 .login-page .auth-layout { width: min(1500px, 100%); flex: 1; min-height: 0; padding: 8px 40px 12px; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 40px; }
 .login-page .brand-section { display: flex; align-self: center; text-align: center; padding: 0 0 40px; }
@@ -330,7 +324,7 @@ dialog form { margin-top: 12px; }
   --glass-tint: rgba(242, 247, 253, .94);
   --glass-shadow: 0 12px 36px #102b5829;
   color: #102b58;
-  background: linear-gradient(#ffffffc4, #ffffffc4), url("images/riverfront.png") center center / cover fixed;
+  background: linear-gradient(#ffffffc4, #ffffffc4), url("images/riverfront.jpg") center center / cover;
 }
 .portal-page { font-size: var(--portal-font-size, 100%); }
 .portal-page .auth-layout { display: block; width: 100%; max-width: none; min-height: 100vh; padding: 0; }
@@ -343,7 +337,6 @@ dialog form { margin-top: 12px; }
 .portal-navigation > * { display: flex; align-items: center; gap: 14px; min-height: 70px; border-radius: 18px; padding: 10px 12px; color: #15396e; text-decoration: none; }
 .portal-navigation a:not(.active):hover { background: var(--surface-soft); }
 .portal-navigation > *.active { background: #123b82; color: white; }
-.portal-navigation > *.nav-upcoming { color: #445875; }
 .portal-navigation svg { width: 25px; height: 25px; }
 .portal-navigation strong, .portal-navigation small { display: block; line-height: 1.25; }
 .portal-navigation strong { font-size: .93em; }
@@ -371,8 +364,6 @@ dialog form { margin-top: 12px; }
 .portal-options { display: flex; flex-wrap: wrap; gap: 6px; }
 .portal-options button { min-height: 48px; padding: 8px 12px; color: #123b82; background: white; border: 1px solid #2860a6; border-radius: 6px; font-weight: 700; }
 .portal-options button[aria-pressed="true"] { background: #123b82; border-color: #123b82; color: white; }
-.portal-demo { margin: 14px 0 16px; font-size: .83em; }
-.portal-demo strong { background: #dceafb; color: #123b82; border-radius: 3px; padding: 4px 7px; margin-right: 6px; }
 .portal-columns { display: grid; grid-template-columns: minmax(280px, .85fr) minmax(420px, 1.15fr); gap: 24px; align-items: stretch; }
 .portal-columns > section { display: flex; flex-direction: column; min-width: 0; }
 .portal-columns h2 { min-height: 1.5em; font-size: .9em; text-transform: uppercase; margin: 0 0 12px; color: #405878; }
@@ -386,7 +377,7 @@ dialog form { margin-top: 12px; }
 .portal-icon { width: 48px; height: 48px; }
 .portal-icon svg { width: 26px; height: 26px; }
 .announcement-panel h3 { font-size: 1.22em; }
-.post-banner { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; flex: 1; min-height: 210px; margin: 16px 0; padding: 20px; color: #0b2a6b; background: linear-gradient(#e8f5ffbf, #e8f5ffb8), url("images/riverfront.png") center bottom / cover; border: 1px solid #bfd7f5; border-radius: 6px; }
+.post-banner { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; flex: 1; min-height: 210px; margin: 16px 0; padding: 20px; color: #0b2a6b; background: linear-gradient(#e8f5ffbf, #e8f5ffb8), url("images/riverfront.jpg") center bottom / cover; border: 1px solid #bfd7f5; border-radius: 6px; }
 .post-banner strong { font-size: 1.4em; }
 .post-date { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: #405878; font-size: .9em; }
 .post-date svg { width: 20px; height: 20px; }
@@ -427,8 +418,7 @@ dialog form { margin-top: 12px; }
   .portal-options button { font-size: .83em; }
   .portal-columns { display: block; }
   .portal-panel { padding: 16px; }
-  /* Five original tabs; only the navigation surface is translucent. */
-  .portal-mobile-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; position: fixed; z-index: 4; left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); min-height: 76px; padding: 4px; border: 1px solid var(--surface-border); border-radius: 34px; background: var(--glass-solid); box-shadow: var(--glass-shadow); }
+  .portal-mobile-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; position: fixed; z-index: 4; left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); min-height: 76px; padding: 4px; border: 1px solid var(--surface-border); border-radius: 34px; background: var(--glass-solid); box-shadow: var(--glass-shadow); }
   .portal-mobile-nav > * { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 66px; padding: 8px 0; border-radius: 28px; color: #415878; font-size: max(13px, .72em); line-height: 1.2; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
   .portal-mobile-nav > *[aria-current] { background: var(--navy); color: #fff; font-weight: 700; }
   .portal-mobile-nav a:not([aria-current]):hover { background: var(--surface-soft); color: var(--navy); }
@@ -448,13 +438,8 @@ dialog form { margin-top: 12px; }
 .portal-dark .portal-navigation > *.active, .portal-dark .portal-options button[aria-pressed="true"] { background: #2353a0; color: white; }
 .portal-dark .portal-mobile-nav > * { color: #eef4ff; }
 
-/* Solid by default; unsupported/reduced-transparency browsers keep that fallback. */
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .portal-page .portal-mobile-nav { background: var(--glass-tint); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .portal-page .portal-mobile-nav { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
+/* Keep the fixed mobile navigation on an opaque composited surface while scrolling. */
+.portal-page .portal-mobile-nav { background: var(--glass-solid); }
 .portal-page :is(button, a, input, textarea):focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; }
 .portal-page.portal-dark :is(button, a, input, textarea):focus-visible { outline-color: #a4cbff; }
 .portal-page .portal-mobile-nav a:focus-visible { outline-offset: 1px; }
@@ -464,7 +449,7 @@ dialog form { margin-top: 12px; }
 .portal-page.portal-dark .portal-mobile-nav a:not([aria-current]):hover { color: #eef4ff; }
 
 /* Login success screen. The script sets these from its timing constants. */
-.loading-page { --loading-fill-ms: 1100ms; --loading-fade-ms: 200ms; margin: 0; height: 100vh; height: 100dvh; overflow: hidden; background: white; }
+.loading-page { --loading-fill-ms: 500ms; --loading-fade-ms: 150ms; margin: 0; height: 100vh; height: 100dvh; overflow: hidden; background: white; }
 .loading-overlay { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 20px; background: linear-gradient(#fff, #eaf4ff); }
 .loading-logo { position: relative; width: min(clamp(160px, 28vw, 300px), 70dvh); aspect-ratio: 480 / 475; }
 .loading-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -483,6 +468,6 @@ dialog form { margin-top: 12px; }
 @media (max-width: 760px) { .loading-logo { width: min(58vw, 70dvh, 300px); } }
 @media (prefers-reduced-motion: reduce) {
   .loading-full-logo { clip-path: none; opacity: 0; }
-  .loading-overlay.is-ready .loading-full-logo { animation: logo-appear 400ms ease-out forwards; }
+  .loading-overlay.is-ready .loading-full-logo { animation: logo-appear var(--loading-fill-ms) ease-out forwards; }
   @keyframes logo-appear { to { opacity: 1; } }
 }

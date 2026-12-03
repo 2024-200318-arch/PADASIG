@@ -4,17 +4,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="refresh" content="2;url={% url 'accounts:portal' %}">
+  <meta http-equiv="refresh" content="1;url={% url 'accounts:portal' %}">
   <title>PADASIG Portal</title>
-  <link rel="preload" as="image" href="{% static 'accounts/images/padasig-login.png' %}">
-  <link rel="stylesheet" href="{% static 'accounts/portal.css' %}">
-  <script src="{% static 'accounts/portal.js' %}" defer></script>
+  <script src="{% static 'accounts/senior-theme-init.js' %}?v=20261201-theme-1"></script>
+  <link rel="stylesheet" href="{% static 'accounts/portal.css' %}?v=20261202-loading-logo-optical">
+  <link rel="stylesheet" href="{% static 'accounts/senior-theme.css' %}?v=20261202-loading-logo-optical">
+  <script src="{% static 'accounts/portal.js' %}?v=20261202-navigation-stability-2" defer></script>
+  <script src="{% static 'accounts/senior-theme.js' %}?v=20261201-theme-1" defer></script>
 </head>
 <body class="loading-page">
   <main id="login-loading" class="loading-overlay" data-destination="{% url 'accounts:portal' %}" role="status" aria-label="Binubuksan ang PADASIG Portal">
-    <div class="loading-logo" aria-hidden="true">
-      <img class="loading-base-logo" src="{% static 'accounts/images/padasig-login.png' %}" alt="">
-      <img class="loading-full-logo" src="{% static 'accounts/images/padasig-login.png' %}" alt="">
+    <div class="loading-logo senior-theme-logo" aria-hidden="true">
+      <span class="loading-base-logo"><img class="senior-theme-logo-light" src="{% static 'osca/images/padasig-logo-light.png' %}" alt=""><img class="senior-theme-logo-dark" src="{% static 'osca/images/padasig-logo-dark.png' %}" alt=""></span>
+      <span class="loading-full-logo"><img class="senior-theme-logo-light" src="{% static 'osca/images/padasig-logo-light.png' %}" alt=""><img class="senior-theme-logo-dark" src="{% static 'osca/images/padasig-logo-dark.png' %}" alt=""></span>
     </div>
   </main>
 </body>

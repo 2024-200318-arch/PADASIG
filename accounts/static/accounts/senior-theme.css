@@ -1,0 +1,341 @@
+/*
+ * Shared senior-portal theme layer.
+ * Loaded after page styles so theme values can replace legacy color literals
+ * without changing layout or affecting the OSCA administrator interface.
+ */
+:where(.portal-page, .onboarding-page, .senior-flow-page, .loading-page) {
+  --senior-page: #f4f6f9;
+  --senior-sidebar: #ffffff;
+  --senior-surface: #ffffff;
+  --senior-elevated: #f0f5fa;
+  --senior-input: #ffffff;
+  --senior-border: #dce7f0;
+  --senior-border-strong: #8095aa;
+  --senior-text: #12202e;
+  --senior-text-secondary: #475a6d;
+  --senior-text-muted: #5f7388;
+  --senior-primary: #123b82;
+  --senior-primary-hover: #0e306c;
+  --senior-active: #123b82;
+  --senior-interactive: #123b82;
+  --senior-focus: #1478c8;
+  --senior-on-primary: #ffffff;
+  --senior-success: #166534;
+  --senior-success-bg: #e8f6ed;
+  --senior-warning: #7a4300;
+  --senior-warning-bg: #fff3d6;
+  --senior-error: #b91c1c;
+  --senior-error-bg: #fff0f0;
+  --senior-info-bg: #e8f2fc;
+  --senior-shadow: 0 8px 24px rgba(27, 79, 122, .12);
+  --senior-backdrop: rgba(7, 18, 38, .56);
+  --senior-motion-fast: 140ms;
+  --senior-motion-state: 180ms;
+  --senior-motion-ease: cubic-bezier(.16, 1, .3, 1);
+  --surface: var(--senior-surface);
+  --surface-soft: var(--senior-elevated);
+  --surface-border: var(--senior-border);
+  --surface-shadow: var(--senior-shadow);
+  --glass-solid: var(--senior-surface);
+  --glass-tint: rgba(255, 255, 255, .96);
+  --navy: var(--senior-interactive);
+  color-scheme: light;
+}
+
+:root[data-senior-theme="dark"] :where(.portal-page, .onboarding-page, .senior-flow-page, .loading-page) {
+  --senior-page: #0b1420;
+  --senior-sidebar: #0e1726;
+  --senior-surface: #111d2d;
+  --senior-elevated: #172538;
+  --senior-input: #16243a;
+  --senior-border: #40536b;
+  --senior-border-strong: #6f859d;
+  --senior-text: #f1f5f9;
+  --senior-text-secondary: #c2cfdd;
+  --senior-text-muted: #a5b6c9;
+  --senior-primary: #1268b3;
+  --senior-primary-hover: #0e5798;
+  --senior-active: #165fa5;
+  --senior-interactive: #7cc4f2;
+  --senior-focus: #39a5e6;
+  --senior-success: #86efac;
+  --senior-success-bg: #143c2a;
+  --senior-warning: #fcd34d;
+  --senior-warning-bg: #453616;
+  --senior-error: #fca5a5;
+  --senior-error-bg: #4a2027;
+  --senior-info-bg: #17334d;
+  --senior-shadow: 0 8px 24px rgba(0, 0, 0, .22);
+  --senior-backdrop: rgba(2, 8, 18, .72);
+  --glass-tint: rgba(17, 29, 45, .96);
+  color-scheme: dark;
+}
+
+/* Theme-aware PADASIG branding uses identical boxes to avoid layout shift. */
+.senior-theme-logo { display: inline-grid; place-items: center; flex: none; }
+.senior-theme-logo > img { grid-area: 1 / 1; display: block; width: 100%; height: 100%; object-fit: contain; }
+.senior-theme-logo-dark { visibility: hidden; }
+:root[data-senior-theme="dark"] .senior-theme-logo-light { visibility: hidden; }
+:root[data-senior-theme="dark"] .senior-theme-logo-dark { visibility: visible; }
+.portal-brand .senior-theme-logo { width: 150px; height: 130px; }
+.portal-brand .senior-theme-logo-light { transform: scale(.8); transform-origin: center; }
+.card-logo.senior-theme-logo { width: 120px; height: 110px; }
+
+:where(.portal-page, .onboarding-page, .senior-flow-page) {
+  color: var(--senior-text);
+  scrollbar-color: var(--senior-border-strong) var(--senior-elevated);
+}
+:where(.portal-page, .onboarding-page, .senior-flow-page) ::selection { background: var(--senior-focus); color: var(--senior-on-primary); }
+:where(.portal-page, .onboarding-page, .senior-flow-page) :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--senior-focus);
+  outline-offset: 3px;
+}
+:where(.portal-page, .onboarding-page, .senior-flow-page) :is(input, select, textarea) {
+  caret-color: var(--senior-interactive);
+  accent-color: var(--senior-primary);
+}
+:where(.portal-page, .onboarding-page, .senior-flow-page) :is(input, textarea)::placeholder { color: var(--senior-text-muted); opacity: 1; }
+:where(.portal-page, .onboarding-page, .senior-flow-page) :is(button, a, input, textarea, select):disabled { opacity: .58; }
+
+/* Signed-in shell, navigation, cards and dashboard hierarchy. */
+.portal-page { color: var(--senior-text); }
+:root[data-senior-theme="dark"] .portal-page { background: var(--senior-page); }
+.portal-page .portal-sidebar { background: var(--senior-sidebar); border-color: var(--senior-border); box-shadow: none; }
+.portal-page .portal-navigation > * { color: var(--senior-text-secondary); }
+.portal-page .portal-navigation a:not(.active):hover { background: var(--senior-elevated); color: var(--senior-text); }
+.portal-page .portal-navigation > *.active,
+.portal-page .portal-mobile-nav > *[aria-current] { background: var(--senior-active); color: var(--senior-on-primary); }
+.portal-page :is(.portal-header, .portal-panel, .profile-banner, .dashboard-shortcut, .profile-detail-sections, .section-page-head, .post-card) {
+  background: var(--senior-surface);
+  border-color: var(--senior-border);
+  color: var(--senior-text);
+  box-shadow: var(--senior-shadow);
+}
+.portal-page :is(.portal-identity h1, .portal-panel h2, .portal-panel h3, .portal-panel-title h2, .portal-panel-title h3,
+  .profile-heading h1, .profile-detail-sections h2, .section-page-head h1, .post-card-trigger,
+  .dashboard-benefit-section > h2, .dashboard-feed-head h2, .dashboard-benefit-card h4, .dashboard-document-grid h5) { color: var(--senior-text); }
+.portal-page :is(.portal-columns h2, .portal-panel-title small, .benefit-status small, .payout-grid dt, .dashboard-payout-grid dt,
+  .post-date, .profile-help, .profile-readonly dt, .profile-single-field dt, .section-page-head p,
+  .post-author-row small, .announcement-facts dt, .document-facts dt, .dashboard-updated) { color: var(--senior-text-secondary); }
+.portal-page :is(.portal-avatar, .portal-icon, .settings-list button > svg:first-child, .theme-toggle > svg:first-child) {
+  background: var(--senior-elevated);
+  color: var(--senior-interactive);
+}
+.portal-page :is(.portal-preferences, .portal-next, .post-banner) { background: var(--senior-elevated); color: var(--senior-text); border-color: var(--senior-border); }
+.portal-page :is(.payout-grid, .dashboard-payout-grid, .dashboard-document-grid, .announcement-facts, .document-facts) { background: var(--senior-surface); border-color: var(--senior-border); color: var(--senior-text); }
+.portal-page :is(.payout-grid, .dashboard-payout-grid, .dashboard-document-grid, .announcement-facts, .document-facts) > * { border-color: var(--senior-border) !important; }
+.portal-page .portal-mobile-nav { background: var(--senior-sidebar); border-color: var(--senior-border); color: var(--senior-text); }
+.portal-page .portal-mobile-nav > * { color: var(--senior-text-secondary); }
+.portal-page .portal-mobile-nav a:not([aria-current]):hover { background: var(--senior-elevated); color: var(--senior-text); }
+
+/* Motion is limited to immediate feedback and state changes. */
+.portal-page :is(.portal-navigation a, .portal-mobile-nav a, button, .button, .profile-button, .all-announcements-link, .post-card-trigger, .requirement-image-button) {
+  transition: background-color var(--senior-motion-fast) ease-out, border-color var(--senior-motion-fast) ease-out, color var(--senior-motion-fast) ease-out, transform var(--senior-motion-fast) ease-out;
+}
+.portal-page :is(.portal-sidebar, .portal-mobile-nav, .portal-header, .portal-panel, .profile-banner, .dashboard-shortcut, .profile-detail-sections, .section-page-head, .post-card, input, textarea, select, dialog) {
+  transition: background-color var(--senior-motion-state) ease-out, border-color var(--senior-motion-state) ease-out, color var(--senior-motion-state) ease-out;
+}
+.portal-page dialog[open] { animation: senior-dialog-enter var(--senior-motion-state) var(--senior-motion-ease); }
+.portal-page dialog[open]::backdrop { animation: senior-backdrop-enter var(--senior-motion-state) ease-out; }
+
+@keyframes senior-dialog-enter {
+  from { opacity: .01; transform: translateY(6px) scale(.99); }
+}
+@keyframes senior-backdrop-enter {
+  from { opacity: .01; }
+}
+
+/* Buttons and links keep their existing dimensions while gaining theme states. */
+.portal-page :is(.profile-button, .all-announcements-link, .dashboard-announcement-column .all-announcements-link) {
+  background: var(--senior-primary);
+  border-color: var(--senior-primary);
+  color: var(--senior-on-primary);
+  text-decoration: none;
+}
+.portal-page :is(.profile-button, .all-announcements-link, .dashboard-announcement-column .all-announcements-link):hover:not(:disabled) {
+  background: var(--senior-primary-hover);
+  border-color: var(--senior-primary-hover);
+  color: var(--senior-on-primary);
+}
+.portal-page :is(.profile-button.secondary, .post-see-more, .requirement-image-button, .back-button) {
+  background: var(--senior-input);
+  border-color: var(--senior-border-strong);
+  color: var(--senior-interactive);
+  text-decoration: none;
+}
+.portal-page :is(.profile-button.secondary, .post-see-more, .requirement-image-button, .back-button):hover:not(:disabled) {
+  background: var(--senior-elevated);
+  color: var(--senior-interactive);
+}
+.portal-page .post-see-more { border-width: 1px; }
+.portal-page .post-card-trigger:hover .post-see-more,
+.portal-page .post-card-trigger:focus-visible .post-see-more { background: #123b82; border-color: #123b82; color: #fff; }
+.portal-page .post-card-trigger:active .post-see-more { background: #0e306c; border-color: #0e306c; color: #fff; }
+.portal-page :is(.profile-icon-button, .dialog-close, .announcement-icon-button, .requirement-image-dialog header button) {
+  background: var(--senior-elevated);
+  border-color: var(--senior-border);
+  color: var(--senior-interactive);
+}
+.portal-page :is(.profile-icon-button, .dialog-close, .announcement-icon-button, .requirement-image-dialog header button):hover { background: color-mix(in srgb, var(--senior-elevated) 78%, var(--senior-interactive)); }
+.portal-page .announcement-view-toggle { background: var(--senior-surface); border-color: var(--senior-border); }
+.portal-page .announcement-view-toggle button { color: var(--senior-text-secondary); }
+.portal-page .announcement-view-toggle button[aria-pressed="true"] { background: var(--senior-active); color: var(--senior-on-primary); }
+
+/* Forms, settings, dialogs and profile surfaces. */
+.portal-page :is(.profile-dialog, .announcement-dialog, .announcement-dialog-head, .requirement-image-dialog, .avatar-preview-dialog, .avatar-popover) {
+  background: var(--senior-surface);
+  border-color: var(--senior-border);
+  color: var(--senior-text);
+}
+.portal-page :is(.profile-dialog, .announcement-dialog, .requirement-image-dialog, .avatar-preview-dialog)::backdrop { background: var(--senior-backdrop); }
+.portal-page :is(.dialog-head, .announcement-dialog-head, .avatar-preview-head, .profile-form) { border-color: var(--senior-border); }
+.portal-page :is(.settings-list, .theme-toggle, #size-preview) { background: var(--senior-surface); border-color: var(--senior-border); color: var(--senior-text); }
+.portal-page .settings-list button { color: var(--senior-text); border-color: var(--senior-border); }
+.portal-page .settings-list button:hover { background: var(--senior-elevated); }
+.portal-page :is(.profile-form input:not([type=hidden]):not([type=range]), .profile-form textarea, .announcement-search input) {
+  background: var(--senior-input);
+  border-color: var(--senior-border-strong);
+  color: var(--senior-text);
+}
+.portal-page :is(.profile-readonly div, .profile-single-field div) { background: var(--senior-elevated); border-color: var(--senior-border); }
+.portal-page :is(.profile-message, .profile-pending) { background: var(--senior-info-bg); border-color: var(--senior-border-strong); color: var(--senior-text); }
+.portal-page .profile-message.error { background: var(--senior-error-bg); border-color: var(--senior-error); color: var(--senior-error); }
+.portal-page .profile-contact-status { color: var(--senior-interactive); }
+.portal-page .radio-mark { border-color: var(--senior-interactive); }
+.portal-page .radio-mark.selected { background: var(--senior-primary); box-shadow: inset 0 0 0 5px var(--senior-surface); }
+.portal-page .theme-toggle input { background: var(--senior-elevated); border-color: var(--senior-border-strong); }
+.portal-page .theme-toggle input:checked { background: var(--senior-primary); }
+.portal-page .size-labels, .portal-page .size-labels .selected { color: var(--senior-text-secondary); }
+
+/* Announcements, documents, status badges and image viewers. */
+.portal-page :is(.announcement-search, .post-card, .post-card-trigger, .document-requirements, .document-requirement-list li,
+  .announcement-document-grid, .document-groups > section) { background: var(--senior-surface); border-color: var(--senior-border); color: var(--senior-text); }
+.portal-page .post-card-trigger:hover { background: var(--senior-elevated); }
+.portal-page :is(.post-card-photo, .announcement-photo-button, .requirement-image-canvas) { background: var(--senior-elevated); }
+.portal-page .post-photo-placeholder { color: var(--senior-text-muted); }
+.portal-page :is(.document-requirements h3, .announcement-document-grid h4, .requirement-name svg, .section-eyebrow) { color: var(--senior-interactive) !important; }
+.portal-page .post-chip { background: var(--senior-elevated); color: var(--senior-text); }
+.portal-page :is(.post-chip.inclusion-tag, .inclusion-message.included) { background: var(--senior-success-bg); color: var(--senior-success); }
+.portal-page :is(.post-chip.inclusion-tag.not-included, .inclusion-message.not-found) { background: var(--senior-warning-bg); color: var(--senior-warning); }
+.portal-page :is(.announcement-help, .reminder-note) { background: var(--senior-info-bg); border-color: var(--senior-border-strong); color: var(--senior-text); }
+.portal-page .announcement-photo-viewer { background: var(--senior-page); border-color: var(--senior-border-strong); }
+.portal-page .photo-viewer-toolbar { background: var(--senior-surface); }
+
+/* Avatar manager and crop preview. Uploaded photos are never recolored. */
+.portal-page .avatar-trigger { background: var(--senior-elevated); color: var(--senior-interactive); }
+.portal-page .avatar-popover button { color: var(--senior-text); }
+.portal-page .avatar-popover button:hover { background: var(--senior-elevated); }
+.portal-page .avatar-popover button span,
+.portal-page :is(.avatar-preview-head button, .avatar-preview-stage) { background: var(--senior-elevated); color: var(--senior-interactive); }
+.portal-page .avatar-action.primary { background: var(--senior-primary); border-color: var(--senior-primary); color: var(--senior-on-primary); }
+.portal-page .avatar-action.secondary { background: var(--senior-input); border-color: var(--senior-border-strong); color: var(--senior-interactive); }
+.portal-page .avatar-preview-stage p { color: var(--senior-error); }
+
+/* Onboarding and first-login flows share the same semantic palette. */
+.onboarding-page,
+.senior-flow-page { background: var(--senior-page); color: var(--senior-text); }
+.onboarding-page .auth-card,
+.senior-flow-page .auth-card { background: var(--senior-surface); border-color: var(--senior-border); color: var(--senior-text); box-shadow: var(--senior-shadow); }
+.onboarding-page :is(.onboarding-stepper, .onboarding-form > section),
+.senior-flow-page .onboarding-stepper { border-color: var(--senior-border); }
+:is(.onboarding-page, .senior-flow-page) .onboarding-stepper li { color: var(--senior-text-muted); }
+:is(.onboarding-page, .senior-flow-page) .onboarding-stepper li:not(:last-child)::after { background: var(--senior-border); }
+:is(.onboarding-page, .senior-flow-page) .onboarding-stepper li.is-complete::after { background: var(--senior-primary); }
+:is(.onboarding-page, .senior-flow-page) .onboarding-stepper .step-marker { background: var(--senior-elevated); color: var(--senior-interactive); }
+:is(.onboarding-page, .senior-flow-page) .onboarding-stepper :is(.is-complete, .is-current) .step-marker { background: var(--senior-primary); color: var(--senior-on-primary); }
+:is(.onboarding-page, .senior-flow-page) .onboarding-stepper :is(.is-complete, .is-current) strong,
+:is(.onboarding-page, .senior-flow-page) .onboarding-stepper .is-current small { color: var(--senior-interactive); }
+:is(.onboarding-page, .senior-flow-page) .onboarding-stepper small,
+.onboarding-page :is(.onboarding-heading p, .onboarding-photo > p, .onboarding-records > p, .onboarding-records dt) { color: var(--senior-text-secondary); }
+.onboarding-page .onboarding-records dl div { background: var(--senior-elevated); border-color: var(--senior-border); }
+.onboarding-page .onboarding-address textarea,
+.senior-flow-page :is(input, textarea) { background: var(--senior-input); border-color: var(--senior-border-strong); color: var(--senior-text); }
+.onboarding-page .skip-photo { color: var(--senior-interactive); }
+.onboarding-page .skip-photo-status { color: var(--senior-success) !important; }
+.onboarding-page .onboarding-error,
+.senior-flow-page .notice.error { background: var(--senior-error-bg); border-color: var(--senior-error); color: var(--senior-error); }
+.onboarding-page .complete-setup,
+.senior-flow-page .button.primary { background: var(--senior-primary); border-color: var(--senior-primary); color: var(--senior-on-primary); }
+.onboarding-page .complete-setup:hover,
+.senior-flow-page .button.primary:hover { background: var(--senior-primary-hover); border-color: var(--senior-primary-hover); }
+.senior-flow-page .screen-heading { border-color: var(--senior-border); }
+.senior-flow-page :is(.screen-heading p, .password-rules, .privacy-copy p) { color: var(--senior-text-secondary); }
+.senior-flow-page .notice { background: var(--senior-info-bg); border-color: var(--senior-border-strong); color: var(--senior-text); }
+.senior-flow-page .password-toggle { color: var(--senior-interactive); }
+.senior-flow-page .logout-form .text-button { color: var(--senior-interactive); }
+
+/* Database-backed assistant uses the same surface hierarchy. */
+.portal-page .padasig-chatbox {
+  --chat-surface: var(--senior-surface);
+  --chat-surface-soft: var(--senior-elevated);
+  --chat-surface-strong: color-mix(in srgb, var(--senior-elevated) 82%, var(--senior-interactive));
+  --chat-border: var(--senior-border-strong);
+  --chat-text: var(--senior-text);
+  --chat-text-soft: var(--senior-text-secondary);
+  --chat-primary: var(--senior-primary);
+  --chat-link: var(--senior-interactive);
+  --chat-user: var(--senior-active);
+  --chat-success: var(--senior-success);
+  --chat-success-bg: var(--senior-success-bg);
+  --chat-warning: var(--senior-warning);
+  --chat-warning-bg: var(--senior-warning-bg);
+}
+.portal-page .chatbox-panel { box-shadow: var(--senior-shadow); }
+.portal-page .chatbox-card-action,
+.portal-page .chatbox-composer button { background: var(--senior-primary); color: var(--senior-on-primary); }
+.portal-page .chatbox-card-action:hover,
+.portal-page .chatbox-composer button:hover:not(:disabled) { background: var(--senior-primary-hover); color: var(--senior-on-primary); }
+.portal-page .padasig-chatbox :is(button, a, textarea):focus-visible { outline-color: var(--senior-focus); }
+
+/* Login transition page follows the saved preference without a light flash. */
+.loading-page { background: var(--senior-page); }
+.loading-page .loading-overlay { background: radial-gradient(circle at 50% 45%, var(--senior-elevated), var(--senior-page) 68%); }
+.loading-page .loading-logo { width: 230px; height: 230px; }
+.loading-page .loading-logo > span { grid-area: 1 / 1; display: grid; width: 100%; height: 100%; place-items: center; }
+.loading-page .loading-logo > span > img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; }
+.loading-page .loading-logo .senior-theme-logo-dark {
+  transform: scale(1.337);
+  transform-origin: center;
+}
+
+/* A 768px tablet cannot safely hold the 220px desktop rail plus content. */
+@media (max-width: 900px) {
+  body.portal-page { height: auto; min-height: 100dvh; overflow-x: hidden; overflow-y: auto; }
+  .portal-page .portal-shell { display: block; width: 100%; height: auto; min-height: 100dvh; padding-left: 0; overflow: visible; }
+  .portal-page .portal-sidebar { display: none; }
+  .portal-page .portal-workspace {
+    width: 100%; height: auto; min-height: 100dvh;
+    padding: 18px 18px calc(112px + env(safe-area-inset-bottom, 0px));
+    overflow: visible;
+  }
+  .portal-page .portal-columns { display: block; }
+  .portal-page .portal-mobile-nav {
+    position: fixed; z-index: 44;
+    right: max(8px, env(safe-area-inset-right, 0px));
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    left: max(8px, env(safe-area-inset-left, 0px));
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0;
+    min-height: 76px; padding: 4px;
+    border: 1px solid var(--senior-border); border-radius: 34px;
+    background: var(--glass-solid); box-shadow: var(--senior-shadow);
+  }
+  .portal-page .portal-mobile-nav > * {
+    display: flex; min-width: 0; min-height: 66px; padding: 8px 0;
+    flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    border-radius: 28px; color: var(--senior-text-secondary);
+    font-size: max(13px, .72em); line-height: 1.2; text-align: center;
+    text-decoration: none; overflow-wrap: anywhere;
+  }
+  .portal-page .portal-mobile-nav svg { width: 22px; height: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-page dialog[open],
+  .portal-page dialog[open]::backdrop { animation: none; }
+  .portal-page :is(.portal-navigation a, .portal-mobile-nav a, button, .button, .profile-button, .all-announcements-link, .post-card-trigger, .requirement-image-button) {
+    transition-duration: 0ms;
+  }
+  :where(.portal-page, .onboarding-page, .senior-flow-page, .loading-page) *,
+  :where(.portal-page, .onboarding-page, .senior-flow-page, .loading-page) *::before,
+  :where(.portal-page, .onboarding-page, .senior-flow-page, .loading-page) *::after { scroll-behavior: auto !important; }
+}

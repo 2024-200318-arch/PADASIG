@@ -3,7 +3,7 @@ from importlib import import_module
 from uuid import uuid4
 from django.apps import apps
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import connection
@@ -279,8 +279,27 @@ class AccountManagementTests(TestCase):
         staff_page=self.client.get(reverse('osca:staff'))
         self.assertContains(staff_page,'data-account-delete-form')
         self.assertContains(staff_page,'You cannot delete your own account.')
+        self.assertContains(staff_page,'The last active Administrator cannot be deactivated or removed.')
         self.assertContains(staff_page,'aria-disabled="true"')
+        self.assertContains(staff_page,'data-staff-actions-trigger')
+        self.assertContains(staff_page,'aria-expanded="false"')
+        self.assertContains(staff_page,'staff-add-button')
         self.assertEqual(self.client.get(reverse('osca:account_delete',args=['senior',self.senior.pk])).status_code,405)
+
+    def test_staff_action_menu_orders_available_actions_and_omits_unavailable_permissions(self):
+        pending=get_user_model().objects.create_user('pending_staff',is_staff=True,is_active=True)
+        response=self.client.get(reverse('osca:staff'))
+        menu=response.content.decode().split(f'id="staff-actions-menu-{pending.pk}"',1)[1].split('</div>',1)[0]
+        self.assertLess(menu.index('Authorize Administrator'),menu.index('Reset password'))
+        self.assertLess(menu.index('Reset password'),menu.index('Deactivate'))
+
+        delete_permission=Permission.objects.get(codename='delete_user',content_type__app_label='accounts')
+        self.group.permissions.remove(delete_permission)
+        for attribute in ('_perm_cache','_group_perm_cache','_user_perm_cache'):
+            self.admin.__dict__.pop(attribute,None)
+        response=self.client.get(reverse('osca:staff'))
+        self.assertNotContains(response,'class="staff-action-item is-delete"')
+        self.assertNotContains(response,'class="staff-actions-divider"')
 
     def test_states_search_and_pagination(self):
         for n in range(2,24):
@@ -545,6 +564,8 @@ class AccountManagementTests(TestCase):
         self.assertContains(first,'aria-disabled="true"')
         self.assertContains(first,'data-read-poster-frame')
         self.assertContains(first,'is-failed')
+        self.assertNotContains(first,'--poster-edge')
+        self.assertNotContains(first,'read-card-fade')
         self.assertNotContains(first,removed.title)
         self.assertEqual(unread.read_receipts.count(),0)
 

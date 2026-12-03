@@ -245,3 +245,77 @@ Migrations `accounts.0006` and `accounts.0007` add the staff password-change fla
 Verification: 133 tests ran using isolated SQLite: 132 passed and the PostgreSQL trigger test was skipped. Django system checks and JavaScript syntax checks pass; `makemigrations --check --dry-run` reports no unrecorded model changes. The migration's membership conversion is tested for idempotency and preserved authorship. The developer confirmed the earlier Phase 3 migrations were applied to the local PostgreSQL database; apply `announcements.0008_announcement_removal` and `announcements.0009_grant_remove_announcement` before using announcement removal. Authenticated live-browser checks verified the Senior Accounts workflow plus announcement-grouped inclusion/read summaries, revision-specific detail tables, search and restored list state. The record tables use contained horizontal scrolling at a 390px viewport, no browser console errors were reported, and the earlier fictional registration was discarded before submission. PostgreSQL row-lock concurrency remains unverified from the sandbox because direct database access is blocked. No existing account records were changed during live verification.
 
 Announcement removal is permission-gated and version-checked. Published and archived posts are soft-removed from senior-facing queries and current OSCA counts while inclusion records, unique reads, revisions and announcement audit logs remain attached. An unpublished draft can be permanently deleted only when it has no inclusion, read, revision, notification or audit dependencies. The table Actions menu and announcement detail page share one title-specific confirmation dialog.
+
+## PADASIG Assistant
+
+The authenticated senior portal includes a database-first chatbot at `POST /portal/chatbot/`. It reuses the existing published announcement manager, benefit relationship, inclusion records, payout fields, requirement text and protected media routes. It does not maintain a separate knowledge base or chat-history table.
+
+The request path is deliberately split:
+
+1. Predefined actions and recognized English, Filipino and Taglish phrases are classified locally.
+2. Unrecognized text is checked for identifiers, contact details, address/name phrases and prompt-injection patterns.
+3. Only safe, short text may be sent to Gemini for intent classification.
+4. Gemini output is validated against a fixed intent allowlist. It never supplies facts or links.
+5. Django revalidates publication visibility and reads the authenticated senior from the session before building every response.
+
+No name, Senior ID, inclusion record, announcement record, database row, administrative record, token or conversation history is sent to Gemini. Chat context contains only the current published announcement ID in the authenticated Django session and is removed by **Clear conversation**. No message content is logged or stored.
+
+### Gemini configuration
+
+Install `google-genai` through `requirements.txt` or `requirements-lock.txt`. The verified default model is `gemini-3.1-flash-lite`; `GEMINI_MODEL` can override it without a code change.
+
+```env
+GEMINI_ENABLED=false
+GEMINI_API_KEY=
+GEMINI_MODEL=
+GEMINI_TIMEOUT_SECONDS=10
+GEMINI_ACCOUNT_REQUESTS_PER_HOUR=20
+GEMINI_APPLICATION_REQUESTS_PER_HOUR=200
+CHATBOT_ACCOUNT_REQUESTS_PER_HOUR=120
+```
+
+Keep `GEMINI_ENABLED=false` until the API key, current Google terms and data-use conditions have been reviewed. Then set the key privately, optionally set the model, and enable the flag. The key is read only by Django and must never be placed in templates or JavaScript.
+
+Gemini limits use Django's cache backend and store counters only, never messages. The default local-memory cache is suitable for one development process. A multi-worker deployment must configure a shared Django cache backend so the application-wide limit is enforced across every worker.
+
+If Gemini is disabled, missing, over quota, times out, or returns invalid JSON, all predefined and locally recognized questions continue to work. Unrecognized questions receive a short fallback with the four primary database-backed options.
+
+Run focused verification with:
+
+```sh
+.venv/bin/python manage.py test accounts.test_chatbot
+```
+# Bulk senior registration and invitation queue
+
+Authorized OSCA administrators can choose **Bulk registration** from **Add senior**, upload the provided UTF-8 CSV template, review a strict all-or-nothing validation result, and create all accounts in one database transaction. Uploaded files are parsed in memory and are never written to disk. Validated personal data is held in an expiring database batch, erased immediately after account creation, and can be purged with:
+
+```bash
+python manage.py purge_bulk_registration_drafts
+```
+
+Account creation queues one persistent `SeniorInvitation` per senior. Email delivery is deliberately outside the HTTP request:
+
+```bash
+# Development: keep a worker running in a second terminal.
+python manage.py process_invitation_queue --watch --poll-seconds 2
+
+# One bounded pass, useful for scheduled jobs.
+python manage.py process_invitation_queue --limit 100
+```
+
+For production, run the watch command under the process supervisor already used by the deployment (for example systemd, Supervisor, Docker Compose, or a platform worker process). Configure it as a separate long-running process with the same code, virtual environment, environment file, and database access as the web service. Restart it automatically on failure. Run `purge_bulk_registration_drafts` periodically, such as hourly. Multiple workers are safe: PostgreSQL row locks and per-invitation lock tokens prevent concurrent processing of the same invitation.
+
+Required production email configuration:
+
+```dotenv
+PADASIG_PUBLIC_BASE_URL=https://your-padasig-host.example
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.example
+EMAIL_PORT=587
+EMAIL_HOST_USER=your-smtp-user
+EMAIL_HOST_PASSWORD=your-secret-from-the-deployment-vault
+EMAIL_USE_TLS=True
+DEFAULT_FROM_EMAIL=PADASIG <no-reply@example.gov.ph>
+```
+
+Optional queue controls are documented in `.env.example`. Activation links use Django's password-reset token generator, expire according to `ACCOUNT_ACTIVATION_TIMEOUT_SECONDS`, and become invalid after the senior sets a password. The queue records Pending, Processing, Sent, and Failed states; automatic retry uses exponential backoff, while the result page can requeue only failed invitations without recreating accounts.

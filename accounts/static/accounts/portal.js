@@ -1,15 +1,11 @@
-const FILL_MS = 1100;
-const HOLD_MS = 200;
-const FADE_MS = 200;
-
-if ((document.body.classList.contains('portal-page') || document.body.classList.contains('onboarding-page')) && localStorage.getItem('padasig-theme') === 'dark') {
-  document.body.classList.add('portal-dark');
-}
+const FILL_MS = 500;
+const FADE_MS = 150;
 
 // Icons are decorative: all controls retain their text or accessible label.
-window.addEventListener("load", () => {
+// DOMContentLoaded runs after deferred scripts without waiting for poster images.
+document.addEventListener("DOMContentLoaded", () => {
   if (window.lucide) window.lucide.createIcons();
-});
+}, { once: true });
 
 document.querySelectorAll("[data-password]").forEach((button) => {
   button.addEventListener("click", () => {
@@ -93,7 +89,8 @@ if (document.body.dataset.session === "true") {
   const stayButton = document.getElementById("stay-signed-in");
   const csrf = document.querySelector('[name="csrfmiddlewaretoken"]').value;
   let deadline = Date.now() + Number(document.body.dataset.idle) * 1000;
-  let lastTouch = 0;
+  let lastTouch = Date.now();
+  let renewalTimer = 0;
   let busy = false;
 
   async function sessionRequest(renew = false) {
@@ -124,9 +121,21 @@ if (document.body.dataset.session === "true") {
     }
   }
 
+  function isNavigationInteraction(event) {
+    return event.target instanceof Element
+      && Boolean(event.target.closest("a[href], button[type='submit'], input[type='submit']"));
+  }
+
+  function scheduleRenewal(event) {
+    if (!event.isTrusted || dialog.open || document.hidden || isNavigationInteraction(event)
+        || Date.now() - lastTouch <= 15000) return;
+    window.clearTimeout(renewalTimer);
+    renewalTimer = window.setTimeout(() => sessionRequest(true), 750);
+  }
+
   ["pointerdown", "keydown", "scroll"].forEach((eventName) => {
     document.addEventListener(eventName, (event) => {
-      if (event.isTrusted && !dialog.open && Date.now() - lastTouch > 15000) sessionRequest(true);
+      scheduleRenewal(event);
     }, { passive: true });
   });
   stayButton.addEventListener("click", () => sessionRequest(true));
@@ -134,7 +143,10 @@ if (document.body.dataset.session === "true") {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) sessionRequest();
   });
-  setInterval(() => sessionRequest(), 15000);
+  window.addEventListener("pagehide", () => window.clearTimeout(renewalTimer));
+  setInterval(() => {
+    if (!document.hidden) sessionRequest();
+  }, 15000);
   setInterval(() => {
     const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     countdown.textContent = remaining;
@@ -147,13 +159,12 @@ if (document.body.dataset.session === "true") {
 const loadingOverlay = document.getElementById("login-loading");
 if (loadingOverlay) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const fillDuration = reducedMotion ? 400 : FILL_MS;
-  const holdDuration = reducedMotion ? 200 : HOLD_MS;
+  const fillDuration = reducedMotion ? 150 : FILL_MS;
   loadingOverlay.style.setProperty("--loading-fill-ms", `${fillDuration}ms`);
   loadingOverlay.style.setProperty("--loading-fade-ms", `${FADE_MS}ms`);
   requestAnimationFrame(() => {
     loadingOverlay.classList.add("is-ready");
-    window.setTimeout(() => loadingOverlay.classList.add("is-fading"), fillDuration + holdDuration);
-    window.setTimeout(() => window.location.replace(loadingOverlay.dataset.destination), fillDuration + holdDuration + FADE_MS);
+    window.setTimeout(() => loadingOverlay.classList.add("is-fading"), fillDuration);
+    window.setTimeout(() => window.location.replace(loadingOverlay.dataset.destination), fillDuration + FADE_MS);
   });
 }

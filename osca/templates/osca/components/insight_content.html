@@ -1,6 +1,6 @@
 {% if selected_post %}
 <div class="insight-content" data-selected-id="{{ selected_post.pk }}">
-  <figure class="insight-poster{% if insight_poster.is_wide %} is-wide{% endif %}" data-insight-poster-frame style="--poster-top:{{ insight_poster.top|default:'#22406E' }};--poster-bottom:{{ insight_poster.bottom|default:'#22406E' }};">
+  <figure class="insight-poster" data-insight-poster-frame>
     <div class="insight-poster-image-zone">
       <span class="insight-poster-placeholder" aria-hidden="true">{% include 'osca/components/icon.html' with name='document' %}</span>
       {% if selected_post.photo %}<img src="{% url 'osca:announcement_file' selected_post.pk 'photo' %}" width="{{ insight_poster.width|default:1 }}" height="{{ insight_poster.height|default:1 }}" alt="Poster for {{ selected_post.title }}" loading="lazy" decoding="async" data-insight-poster>{% endif %}
@@ -51,7 +51,7 @@
 </div>
 {% else %}
 <div class="insight-content">
-  <div class="insight-poster" style="--poster-top:#22406E;--poster-bottom:#22406E;"><div class="insight-poster-image-zone"><span class="insight-poster-placeholder" aria-hidden="true">{% include 'osca/components/icon.html' with name='document' %}</span></div></div>
+  <div class="insight-poster"><div class="insight-poster-image-zone"><span class="insight-poster-placeholder" aria-hidden="true">{% include 'osca/components/icon.html' with name='document' %}</span></div></div>
   <div class="insight-body"><h2 id="insights-title">Insights</h2><div class="dashboard-empty"><strong>No published announcement yet</strong><p>Insights will appear after an announcement is published.</p></div></div>
 </div>
 {% endif %}

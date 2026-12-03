@@ -42,13 +42,3 @@ document.getElementById('size-dialog').addEventListener('close', () => {
   sizeRange.value = String(savedPosition);
   showSize(savedPosition);
 });
-const themeSwitch = document.getElementById('theme-switch');
-themeSwitch.checked = localStorage.getItem('padasig-theme') === 'dark';
-const themeState = document.getElementById('theme-state');
-function updateThemeState() { themeState.textContent = themeSwitch.checked ? (document.documentElement.lang === 'en' ? 'On' : 'Bukas') : (document.documentElement.lang === 'en' ? 'Off' : 'Patay'); }
-updateThemeState();
-themeSwitch.addEventListener('change', () => {
-  localStorage.setItem('padasig-theme', themeSwitch.checked ? 'dark' : 'light');
-  document.body.classList.toggle('portal-dark', themeSwitch.checked);
-  updateThemeState();
-});
