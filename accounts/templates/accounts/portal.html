@@ -4,7 +4,7 @@
 {% block branding %}{% endblock %}
 {% block card_header %}{% endblock %}
 {% block footer %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261124-avatar"><link rel="stylesheet" href="{% static 'accounts/avatar.css' %}?v=20261124"><link rel="stylesheet" href="{% static 'accounts/announcements.css' %}?v=20261202-dashboard-spacing"><script src="{% static 'accounts/profile.js' %}" defer></script><script src="{% static 'accounts/avatar.js' %}?v=20261124" defer></script><script src="{% static 'accounts/announcements.js' %}?v=20261121-refine" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261124-avatar"><link rel="stylesheet" href="{% static 'accounts/avatar.css' %}?v=20261124"><link rel="stylesheet" href="{% static 'accounts/announcements.css' %}?v=20261204-dashboard-empty"><script src="{% static 'accounts/profile.js' %}" defer></script><script src="{% static 'accounts/avatar.js' %}?v=20261124" defer></script><script src="{% static 'accounts/announcements.js' %}?v=20261121-refine" defer></script>{% endblock %}
 {% block content %}
 <div class="portal-shell">
   {% include 'accounts/includes/portal_sidebar.html' %}
@@ -34,9 +34,9 @@
             <div><h5>{% label 'Para sa Proxy' 'For Proxy' %}</h5>{% if item.proxy_documents %}<ul>{% for document in item.proxy_documents %}<li>{{ document }}</li>{% endfor %}</ul>{% else %}<p>—</p>{% endif %}</div>
           </div></section>{% endif %}
           <small class="dashboard-updated">Updated by OSCA on {{ item.record.updated_at|date:"F j, Y" }}.</small>
-          {% else %}<p class="dashboard-help-line">{% label 'Makipag-ugnayan sa Help Desk kung may tanong.' 'Contact the Help Desk if you have questions.' %}</p>{% endif %}
+          {% else %}<div class="dashboard-empty-group dashboard-empty-benefit"><img src="{% static 'accounts/images/padasig-no-announcement.png' %}" alt="" aria-hidden="true"><p>{% label 'WALANG ANUNSIYO' 'NO ANNOUNCEMENT' %}</p></div>{% endif %}
         </article>
-        {% endwith %}{% else %}<div class="portal-panel portal-empty dashboard-empty"><i data-lucide="calendar-x" aria-hidden="true"></i><p>{% label 'Wala pang benepisyong kasama kayo sa ngayon. Makipag-ugnayan sa Help Desk kung may tanong.' 'You do not have an included benefit right now. Contact the Help Desk if you have questions.' %}</p></div>{% endif %}
+        {% endwith %}{% else %}<div class="portal-panel dashboard-empty"><div class="dashboard-empty-group"><img src="{% static 'accounts/images/padasig-no-announcement.png' %}" alt="" aria-hidden="true"><p>{% label 'WALANG ANUNSIYO' 'NO ANNOUNCEMENT' %}</p></div></div>{% endif %}
       </section>
     </div>
     <section class="dashboard-announcement-column" aria-labelledby="feed-heading">

@@ -8,7 +8,10 @@ from django.core.cache import cache
 SESSION_HISTORY_KEY = "chatbot_history"
 SESSION_OPEN_KEY = "chatbot_is_open"
 SESSION_MASCOT_KEY = "chatbot_mascot_welcomed"
+SESSION_PROMPT_KEY = "chatbot_prompt_welcomed"
 SESSION_OWNER_KEY = "chatbot_senior_pk"
+SESSION_SCROLL_KEY = "chatbot_scroll_top"
+MASCOT_PAGES = frozenset({"portal", "documents", "announcements", "profile"})
 MAX_HISTORY_MESSAGES = 50
 MAX_HISTORY_BYTES = 96 * 1024
 PENDING_TIMEOUT_SECONDS = 300
@@ -77,6 +80,8 @@ class ChatbotSessionState:
             self.session.pop(SESSION_HISTORY_KEY, None)
             self.session.pop(SESSION_OPEN_KEY, None)
             self.session.pop(SESSION_MASCOT_KEY, None)
+            self.session.pop(SESSION_PROMPT_KEY, None)
+            self.session.pop(SESSION_SCROLL_KEY, None)
             self.session.pop("chatbot_announcement_id", None)
             self.session[SESSION_OWNER_KEY] = senior_pk
 
@@ -86,21 +91,52 @@ class ChatbotSessionState:
             self.session.save()
         return self.session.session_key
 
-    def snapshot(self):
+    def snapshot(self, page_name=""):
         self._consume_interrupted()
-        play_mascot = not self.session.get(SESSION_MASCOT_KEY, False)
-        if play_mascot:
-            self.session[SESSION_MASCOT_KEY] = True
+        page_name = page_name if page_name in MASCOT_PAGES else ""
+        welcomed_pages = self.session.get(SESSION_MASCOT_KEY, [])
+        if not isinstance(welcomed_pages, list):
+            welcomed_pages = []
+        play_mascot = bool(page_name and page_name not in welcomed_pages)
+        prompted_pages = self.session.get(SESSION_PROMPT_KEY, [])
+        if not isinstance(prompted_pages, list):
+            prompted_pages = []
+        play_prompt = bool(page_name and page_name not in prompted_pages)
         return {
             "success": True,
             "response_type": "state",
             "history": self.session.get(SESSION_HISTORY_KEY, []),
             "is_open": bool(self.session.get(SESSION_OPEN_KEY, False)),
+            "scroll_top": max(0, int(self.session.get(SESSION_SCROLL_KEY, 0) or 0)),
             "play_mascot_animation": play_mascot,
+            "play_prompt_animation": play_prompt,
         }
+
+    def complete_mascot_animation(self, page_name):
+        if page_name not in MASCOT_PAGES:
+            return False
+        welcomed_pages = self.session.get(SESSION_MASCOT_KEY, [])
+        if not isinstance(welcomed_pages, list):
+            welcomed_pages = []
+        if page_name not in welcomed_pages:
+            self.session[SESSION_MASCOT_KEY] = [*welcomed_pages, page_name]
+        return True
+
+    def complete_prompt_animation(self, page_name):
+        if page_name not in MASCOT_PAGES:
+            return False
+        prompted_pages = self.session.get(SESSION_PROMPT_KEY, [])
+        if not isinstance(prompted_pages, list):
+            prompted_pages = []
+        if page_name not in prompted_pages:
+            self.session[SESSION_PROMPT_KEY] = [*prompted_pages, page_name]
+        return True
 
     def set_open(self, is_open):
         self.session[SESSION_OPEN_KEY] = bool(is_open)
+
+    def set_scroll(self, scroll_top):
+        self.session[SESSION_SCROLL_KEY] = max(0, min(int(scroll_top), 1_000_000))
 
     def clear(self):
         self.session.pop(SESSION_HISTORY_KEY, None)
@@ -136,3 +172,19 @@ class ChatbotSessionState:
         while history and len(json.dumps(history, ensure_ascii=False, separators=(",", ":")).encode()) > MAX_HISTORY_BYTES:
             history.pop(0)
         return history
+
+
+def reset_chatbot_session(session):
+    """Remove transient assistant state before an authenticated session ends."""
+    if session.session_key:
+        cache.delete(_interrupted_key(session.session_key))
+    for key in (
+        SESSION_HISTORY_KEY,
+        SESSION_OPEN_KEY,
+        SESSION_MASCOT_KEY,
+        SESSION_PROMPT_KEY,
+        SESSION_OWNER_KEY,
+        SESSION_SCROLL_KEY,
+        "chatbot_announcement_id",
+    ):
+        session.pop(key, None)

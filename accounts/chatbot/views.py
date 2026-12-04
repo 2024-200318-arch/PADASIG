@@ -40,11 +40,25 @@ def chatbot(request):
     state = ChatbotSessionState(request.session, senior_pk=request.senior.pk)
     action = payload.get("action")
     if action == "state":
-        return JsonResponse(state.snapshot())
+        return JsonResponse(state.snapshot(payload.get("page", "")))
     if action == "set_open":
         if not isinstance(payload.get("is_open"), bool):
             return _error("The chatbot open state must be true or false.")
         state.set_open(payload["is_open"])
+        return JsonResponse({"success": True})
+    if action == "set_scroll":
+        scroll_top = payload.get("scroll_top")
+        if isinstance(scroll_top, bool) or not isinstance(scroll_top, (int, float)):
+            return _error("The chatbot scroll position must be a number.")
+        state.set_scroll(scroll_top)
+        return JsonResponse({"success": True})
+    if action == "complete_mascot":
+        if not state.complete_mascot_animation(payload.get("page", "")):
+            return _error("The chatbot page is invalid.")
+        return JsonResponse({"success": True})
+    if action == "complete_prompt":
+        if not state.complete_prompt_animation(payload.get("page", "")):
+            return _error("The chatbot page is invalid.")
         return JsonResponse({"success": True})
     if action == "cancel":
         request_id = payload.get("request_id")

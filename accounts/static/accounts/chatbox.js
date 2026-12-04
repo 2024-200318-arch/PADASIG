@@ -3,6 +3,7 @@
   if (!root || !document.body.classList.contains("portal-page")) return;
 
   const launcher = root.querySelector("[data-chatbox-open]");
+  const prompt = root.querySelector("[data-chatbox-prompt]");
   const panel = root.querySelector("[data-chatbox-panel]");
   const closeButton = root.querySelector("[data-chatbox-close]");
   const clearButton = root.querySelector("[data-chatbox-clear]");
@@ -18,11 +19,26 @@
   let requestNumber = 0;
   let activeController = null;
   let activeRequest = null;
+  let restoringHistory = false;
+  let scrollPersistTimer = null;
+  let promptRequested = false;
+  let promptStarted = false;
+  let promptCompleted = false;
+  let promptTimer = null;
+  let promptFadeTimer = null;
+  const pageScrollTarget = document.querySelector(".portal-workspace") || window;
+  const pageScrollTop = () => pageScrollTarget === window ? window.scrollY : pageScrollTarget.scrollTop;
+  let pageScrollReady = false;
+  let scrollIntentStart = null;
+  let lastTouchY = null;
 
   const setIcons = () => window.lucide?.createIcons?.({ attrs: { "stroke-width": 2 } });
-  const scrollToLatest = () => window.requestAnimationFrame(() => {
-    conversation.scrollTop = conversation.scrollHeight;
-  });
+  const scrollToLatest = () => {
+    if (restoringHistory) return;
+    window.requestAnimationFrame(() => {
+      conversation.scrollTop = conversation.scrollHeight;
+    });
+  };
   const createElement = (tag, className, text) => {
     const element = document.createElement(tag);
     if (className) element.className = className;
@@ -48,8 +64,60 @@
     ).catch(() => {});
   };
 
-  function openPanel({ focus = true, persist = true } = {}) {
+  const completePromptAnimation = () => {
+    if (promptCompleted) return;
+    promptCompleted = true;
+    postAction({
+      action: "complete_prompt",
+      page: root.dataset.page,
+    }, { keepalive: true }).catch(() => {});
+  };
+
+  function hidePrompt(immediate = false) {
+    window.clearTimeout(promptTimer);
+    window.clearTimeout(promptFadeTimer);
+    if (promptStarted) completePromptAnimation();
+    if (prompt.hidden) return;
+    if (immediate || reducedMotion) {
+      prompt.hidden = true;
+      prompt.classList.remove("is-visible", "is-leaving");
+      return;
+    }
+    prompt.classList.add("is-leaving");
+    promptFadeTimer = window.setTimeout(() => {
+      prompt.hidden = true;
+      prompt.classList.remove("is-visible", "is-leaving");
+    }, 240);
+  }
+
+  function showPrompt() {
+    if (!promptRequested || promptStarted || !panel.hidden) return false;
+    promptStarted = true;
+    prompt.hidden = false;
+    prompt.classList.remove("is-leaving");
+    void prompt.offsetWidth;
+    prompt.classList.add("is-visible");
+    const promptText = prompt.querySelector("span");
+    if (reducedMotion) completePromptAnimation();
+    else promptText.addEventListener("animationend", completePromptAnimation, { once: true });
+    promptTimer = window.setTimeout(() => hidePrompt(), 4200);
+    return true;
+  }
+
+  function armDownwardScrollIntent() {
+    if (!pageScrollReady || !promptRequested || promptStarted || !panel.hidden) return;
+    if (scrollIntentStart === null) scrollIntentStart = pageScrollTop();
+  }
+
+  function openPanel({ focus = true, persist = true, animate = true } = {}) {
+    hidePrompt(true);
     panel.hidden = false;
+    panel.classList.remove("is-user-opening");
+    if (animate && !reducedMotion) {
+      void panel.offsetWidth;
+      panel.classList.add("is-user-opening");
+      panel.addEventListener("animationend", () => panel.classList.remove("is-user-opening"), { once: true });
+    }
     launcher.setAttribute("aria-expanded", "true");
     launcher.setAttribute("aria-label", root.dataset.closeLabel);
     document.body.classList.add("chatbox-is-open");
@@ -57,13 +125,14 @@
     if (focus) window.setTimeout(() => input.focus(), 0);
   }
 
-  function closePanel({ persist = true } = {}) {
+  function closePanel({ persist = true, focus = true } = {}) {
     panel.hidden = true;
+    panel.classList.remove("is-user-opening");
     launcher.setAttribute("aria-expanded", "false");
     launcher.setAttribute("aria-label", root.dataset.openLabel);
     document.body.classList.remove("chatbox-is-open");
     if (persist) persistOpenState(false);
-    launcher.focus();
+    if (focus) launcher.focus();
   }
 
   function setBusy(value) {
@@ -347,7 +416,38 @@
     event.preventDefault();
     submitMessage();
   });
+  conversation.addEventListener("scroll", () => {
+    if (restoringHistory) return;
+    window.clearTimeout(scrollPersistTimer);
+    scrollPersistTimer = window.setTimeout(() => {
+      postAction({ action: "set_scroll", scroll_top: conversation.scrollTop }).catch(() => {});
+    }, 350);
+  }, { passive: true });
+  pageScrollTarget.addEventListener("wheel", (event) => {
+    if (event.deltaY > 0) armDownwardScrollIntent();
+    else if (event.deltaY < 0) scrollIntentStart = null;
+  }, { passive: true });
+  pageScrollTarget.addEventListener("touchstart", (event) => {
+    lastTouchY = event.touches[0]?.clientY ?? null;
+  }, { passive: true });
+  pageScrollTarget.addEventListener("touchmove", (event) => {
+    const touchY = event.touches[0]?.clientY;
+    if (lastTouchY !== null && touchY !== undefined && touchY < lastTouchY) armDownwardScrollIntent();
+    if (touchY !== undefined) lastTouchY = touchY;
+  }, { passive: true });
+  pageScrollTarget.addEventListener("scroll", () => {
+    if (!pageScrollReady || scrollIntentStart === null) return;
+    const currentScrollTop = pageScrollTop();
+    if (currentScrollTop < scrollIntentStart) {
+      scrollIntentStart = null;
+      return;
+    }
+    if (currentScrollTop - scrollIntentStart >= 20 && showPrompt()) scrollIntentStart = null;
+  }, { passive: true });
   document.addEventListener("keydown", (event) => {
+    const isPageScrollKey = ["ArrowDown", "PageDown", "End", " "].includes(event.key);
+    const isTypingTarget = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+    if (isPageScrollKey && !isTypingTarget && panel.hidden) armDownwardScrollIntent();
     if (panel.hidden) return;
     if (event.key === "Escape") {
       event.preventDefault();
@@ -369,6 +469,14 @@
   });
 
   window.addEventListener("pagehide", () => {
+    window.clearTimeout(scrollPersistTimer);
+    window.clearTimeout(promptTimer);
+    window.clearTimeout(promptFadeTimer);
+    if (promptStarted) completePromptAnimation();
+    postAction({
+      action: "set_scroll",
+      scroll_top: conversation.scrollTop,
+    }, { keepalive: true }).catch(() => {});
     if (!activeRequest) return;
     ++requestNumber;
     activeController?.abort();
@@ -385,18 +493,43 @@
 
   async function initializeChatbox() {
     setIcons();
+    restoringHistory = true;
+    let restoredScrollTop = 0;
     try {
-      const response = await postAction({ action: "state" });
+      const response = await postAction({ action: "state", page: root.dataset.page });
       if (!response.ok) return;
       const state = await response.json();
       renderHistory(state.history);
-      if (state.is_open) openPanel({ focus: false, persist: false });
-      if (state.play_mascot_animation && !reducedMotion) {
-        launcher.classList.add("is-session-welcome");
-        launcher.addEventListener("animationend", () => launcher.classList.remove("is-session-welcome"), { once: true });
+      restoredScrollTop = Number.isFinite(Number(state.scroll_top)) ? Math.max(0, Number(state.scroll_top)) : 0;
+      if (state.is_open) openPanel({ focus: false, persist: false, animate: false });
+      else closePanel({ focus: false, persist: false });
+      if (state.play_mascot_animation) {
+        const completeMascotAnimation = () => postAction({
+          action: "complete_mascot",
+          page: root.dataset.page,
+        }, { keepalive: true }).catch(() => {});
+        if (reducedMotion) completeMascotAnimation();
+        else {
+          launcher.classList.add("is-session-welcome");
+          launcher.addEventListener("animationend", () => {
+            launcher.classList.remove("is-session-welcome");
+            completeMascotAnimation();
+          }, { once: true });
+        }
       }
+      promptRequested = Boolean(state.play_prompt_animation);
     } catch (_) {
       // The static welcome remains usable if session state cannot be restored.
+    } finally {
+      restoringHistory = false;
+      window.requestAnimationFrame(() => {
+        conversation.scrollTop = restoredScrollTop;
+        root.classList.remove("is-restoring");
+        window.requestAnimationFrame(() => {
+          scrollIntentStart = null;
+          pageScrollReady = true;
+        });
+      });
     }
   }
 

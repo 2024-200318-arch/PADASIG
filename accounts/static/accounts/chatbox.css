@@ -19,6 +19,7 @@
   bottom: max(22px, env(safe-area-inset-bottom, 0px));
   z-index: 40;
   display: block;
+  isolation: isolate;
   color: var(--chat-text);
   font-size: max(1rem, calc(var(--portal-font-size, 100%) * .01rem));
 }
@@ -50,6 +51,50 @@
   transform: translateY(-2px) scale(1.02);
 }
 
+.chatbox-prompt {
+  position: absolute;
+  right: 62px;
+  bottom: 58px;
+  width: min(320px, calc(100vw - 126px));
+  padding: 14px 18px;
+  border: 1px solid var(--chat-border);
+  border-radius: 15px;
+  background: var(--chat-surface);
+  box-shadow: 0 10px 26px rgba(18, 59, 130, .18);
+  color: var(--chat-text);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+
+.chatbox-prompt::after {
+  content: "";
+  position: absolute;
+  right: -8px;
+  bottom: 15px;
+  width: 14px;
+  height: 14px;
+  border-right: 1px solid var(--chat-border);
+  border-bottom: 1px solid var(--chat-border);
+  background: var(--chat-surface);
+  transform: rotate(-45deg);
+}
+
+.chatbox-prompt span {
+  display: block;
+  clip-path: inset(0 100% 0 0);
+}
+
+.chatbox-prompt.is-visible span {
+  animation: chatbox-text-reveal .75s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+
+.chatbox-prompt.is-leaving {
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+}
+
 .chatbox-panel {
   position: absolute;
   z-index: 1;
@@ -64,7 +109,14 @@
   border-radius: 19px;
   background: var(--chat-surface);
   box-shadow: 0 22px 58px rgba(15, 43, 91, .27);
+}
+
+.chatbox-panel.is-user-opening {
   animation: chatbox-open var(--senior-motion-state, 180ms) var(--senior-motion-ease, cubic-bezier(.16, 1, .3, 1));
+}
+
+.padasig-chatbox.is-restoring :is(.chatbox-conversation, .chatbox-typing, .chatbox-composer, .chatbox-source-note) {
+  visibility: hidden;
 }
 
 .chatbox-panel-header {
@@ -291,11 +343,13 @@
 @keyframes chatbox-open { from { opacity: 0; transform: translateY(8px) scale(.985); } }
 @keyframes chatbox-dot { from { opacity: .35; transform: translateY(1px); } to { opacity: 1; transform: translateY(-2px); } }
 @keyframes chatbox-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes chatbox-text-reveal { to { clip-path: inset(0 0 0 0); } }
 .chatbox-launcher.is-session-welcome { animation: chatbox-float 1.25s cubic-bezier(.16, 1, .3, 1) 2; }
 
 @media (max-width: 767px) {
   .portal-page .padasig-chatbox { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(101px + env(safe-area-inset-bottom, 0px)); }
   .chatbox-launcher { width: 64px; height: 64px; }
+  .chatbox-prompt { right: 52px; bottom: 50px; width: min(280px, calc(100vw - 96px)); padding: 12px 14px; }
   .chatbox-panel { position: fixed; inset: max(8px, env(safe-area-inset-top, 0px)) 8px calc(86px + env(safe-area-inset-bottom, 0px)); width: auto; max-height: none; border-radius: 17px; }
   .chatbox-conversation { padding: 14px 12px 12px; }
   .chatbox-panel-header { grid-template-columns: 44px minmax(0, 1fr) 44px 44px; padding-inline: 9px; }
@@ -309,7 +363,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chatbox-panel { animation: none; }
+  .chatbox-panel.is-user-opening { animation: none; }
+  .chatbox-prompt.is-visible span { animation: none; }
+  .chatbox-prompt span { clip-path: none; }
+  .chatbox-prompt.is-leaving { transition: none; }
   .chatbox-launcher img, .chatbox-quick-questions button { transition: none; }
   .chatbox-typing-dots i { animation: none; }
   .chatbox-launcher.is-session-welcome { animation: none; }

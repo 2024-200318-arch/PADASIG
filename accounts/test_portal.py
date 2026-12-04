@@ -219,6 +219,8 @@ class PortalTests(TestCase):
         response = self.client.get("/portal/")
         self.assertContains(response, "PADASIG Assistant")
         self.assertContains(response, 'data-chatbox-panel')
+        self.assertContains(response, 'data-chatbox-prompt')
+        self.assertContains(response, '>Have a question? Ask the PADASIG chatbox.</span>')
         self.assertContains(response, 'accounts/images/padasig-chatbox-256.png')
         self.assertContains(response, 'data-endpoint="/portal/chatbot/"')
         self.assertNotContains(response, "Help &amp; Support")
@@ -226,6 +228,11 @@ class PortalTests(TestCase):
         self.assertNotContains(response, "No chat API is connected in this version.")
         self.assertNotContains(response, 'class="portal-demo"')
         self.assertNotContains(response, "Fictional data only")
+        self.client.post("/language/", {"language": "fil", "destination": "portal"})
+        self.assertContains(
+            self.client.get("/portal/"),
+            '>May tanong? Magtanong sa PADASIG chatbox.</span>',
+        )
         self.client.post("/logout/")
         self.assertNotContains(self.client.get("/login/"), 'data-chatbox-panel')
 

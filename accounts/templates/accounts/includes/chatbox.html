@@ -1,7 +1,8 @@
 {% load static portal_labels %}
 <aside
-  class="padasig-chatbox"
+  class="padasig-chatbox{% if request.session.chatbot_is_open %} is-restoring{% endif %}"
   data-chatbox
+  data-page="{{ request.resolver_match.url_name }}"
   data-endpoint="{% url 'accounts:chatbot' %}"
   data-error-message="{% label 'Hindi makakonekta ngayon. Subukan muli o gamitin ang mga pagpipilian.' 'I could not connect right now. Try again or use the options below.' %}"
   data-you-label="{% label 'Kayo' 'You' %}"
@@ -15,7 +16,10 @@
   data-interrupted-message="{% label 'Nahinto ang sagot nang lumipat kayo ng pahina.' 'The response was interrupted when you left the page.' %}"
   data-retry-label="{% label 'Subukan muli' 'Try again' %}"
 >
-  <section class="chatbox-panel" id="padasig-chatbox-panel" data-chatbox-panel role="dialog" aria-modal="true" aria-labelledby="padasig-chatbox-title" hidden>
+  <div class="chatbox-prompt" data-chatbox-prompt role="status" aria-live="polite" hidden>
+    <span>{% label 'May tanong? Magtanong sa PADASIG chatbox.' 'Have a question? Ask the PADASIG chatbox.' %}</span>
+  </div>
+  <section class="chatbox-panel" id="padasig-chatbox-panel" data-chatbox-panel role="dialog" aria-modal="true" aria-labelledby="padasig-chatbox-title"{% if not request.session.chatbot_is_open %} hidden{% endif %}>
     <header class="chatbox-panel-header">
       <img src="{% static 'accounts/images/padasig-chatbox-256.png' %}" alt="" aria-hidden="true" width="256" height="256" decoding="async">
       <div class="chatbox-heading">
@@ -55,7 +59,7 @@
     </form>
     <p class="chatbox-source-note">{% label 'Impormasyon mula sa opisyal na tala ng OSCA.' 'Information from official OSCA records.' %}</p>
   </section>
-  <button class="chatbox-launcher" type="button" data-chatbox-open aria-controls="padasig-chatbox-panel" aria-expanded="false" aria-label="{% label 'Buksan ang PADASIG Assistant' 'Open PADASIG Assistant' %}">
+  <button class="chatbox-launcher" type="button" data-chatbox-open aria-controls="padasig-chatbox-panel" aria-expanded="{% if request.session.chatbot_is_open %}true{% else %}false{% endif %}" aria-label="{% if request.session.chatbot_is_open %}{% label 'Isara ang PADASIG Assistant' 'Close PADASIG Assistant' %}{% else %}{% label 'Buksan ang PADASIG Assistant' 'Open PADASIG Assistant' %}{% endif %}">
     <img src="{% static 'accounts/images/padasig-chatbox-256.png' %}" alt="" aria-hidden="true" width="256" height="256" decoding="async">
   </button>
 </aside>

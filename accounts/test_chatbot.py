@@ -129,19 +129,47 @@ class ChatbotEndpointTests(TestCase):
 
     def test_history_open_state_and_mascot_persist_for_one_login_session(self):
         self.post()
-        first_state = self.ask(action="state").json()
+        first_state = self.ask(action="state", page="portal").json()
         self.assertTrue(first_state["play_mascot_animation"])
+        self.assertTrue(first_state["play_prompt_animation"])
         self.assertEqual(first_state["history"], [])
         self.assertFalse(first_state["is_open"])
+        self.assertEqual(self.ask(action="complete_mascot", page="portal").status_code, 200)
+        mascot_only = self.ask(action="state", page="portal").json()
+        self.assertFalse(mascot_only["play_mascot_animation"])
+        self.assertTrue(mascot_only["play_prompt_animation"])
+        self.assertEqual(self.ask(action="complete_prompt", page="portal").status_code, 200)
 
         self.assertEqual(self.ask(action="set_open", is_open=True).status_code, 200)
         self.ask(message="What are the latest benefits?")
-        restored = self.ask(action="state").json()
+        restored = self.ask(action="state", page="portal").json()
         self.assertFalse(restored["play_mascot_animation"])
+        self.assertFalse(restored["play_prompt_animation"])
         self.assertTrue(restored["is_open"])
         self.assertEqual([entry["role"] for entry in restored["history"]], ["user", "assistant"])
         self.assertEqual(restored["history"][0]["text"], "What are the latest benefits?")
         self.assertEqual(restored["history"][1]["response"]["cards"][0]["type"], "announcement")
+
+        for page_name in ("documents", "announcements", "profile"):
+            page_state = self.ask(action="state", page=page_name).json()
+            self.assertTrue(page_state["play_mascot_animation"])
+            self.assertTrue(page_state["play_prompt_animation"])
+            self.assertEqual(self.ask(action="complete_mascot", page=page_name).status_code, 200)
+            self.assertEqual(self.ask(action="complete_prompt", page=page_name).status_code, 200)
+            replay_state = self.ask(action="state", page=page_name).json()
+            self.assertFalse(replay_state["play_mascot_animation"])
+            self.assertFalse(replay_state["play_prompt_animation"])
+
+    def test_scroll_position_is_restored_with_chatbot_state(self):
+        self.assertEqual(self.ask(action="set_scroll", scroll_top=347).status_code, 200)
+        state = self.ask(action="state", page="portal").json()
+        self.assertEqual(state["scroll_top"], 347)
+
+    def test_language_switch_does_not_replay_completed_prompt(self):
+        self.assertTrue(self.ask(action="state", page="portal").json()["play_prompt_animation"])
+        self.assertEqual(self.ask(action="complete_prompt", page="portal").status_code, 200)
+        self.client.post("/language/", {"language": "fil", "destination": "portal"})
+        self.assertFalse(self.ask(action="state", page="portal").json()["play_prompt_animation"])
 
     def test_history_is_capped_to_fifty_messages(self):
         for number in range(26):
@@ -179,15 +207,37 @@ class ChatbotEndpointTests(TestCase):
         self.client.post("/logout/")
         self.assertNotIn("chatbot_history", self.client.session)
         self.assertNotIn("chatbot_mascot_welcomed", self.client.session)
+        self.assertNotIn("chatbot_prompt_welcomed", self.client.session)
 
         self.client.force_login(self.other_user)
         session = self.client.session
         session["senior_activity"] = timezone.now().timestamp()
         session.save()
-        state = self.ask(action="state").json()
+        state = self.ask(action="state", page="portal").json()
         self.assertEqual(state["history"], [])
         self.assertFalse(state["is_open"])
         self.assertTrue(state["play_mascot_animation"])
+        self.assertTrue(state["play_prompt_animation"])
+
+    def test_logout_restarts_page_mascot_for_same_account(self):
+        initial = self.ask(action="state", page="portal").json()
+        self.assertTrue(initial["play_mascot_animation"])
+        self.assertTrue(initial["play_prompt_animation"])
+        self.assertEqual(self.ask(action="complete_mascot", page="portal").status_code, 200)
+        self.assertEqual(self.ask(action="complete_prompt", page="portal").status_code, 200)
+        completed = self.ask(action="state", page="portal").json()
+        self.assertFalse(completed["play_mascot_animation"])
+        self.assertFalse(completed["play_prompt_animation"])
+
+        self.client.post("/logout/")
+        self.client.force_login(self.user)
+        session = self.client.session
+        session["senior_activity"] = timezone.now().timestamp()
+        session.save()
+
+        restarted = self.ask(action="state", page="portal").json()
+        self.assertTrue(restarted["play_mascot_animation"])
+        self.assertTrue(restarted["play_prompt_animation"])
 
     def test_requirements_and_payout_are_structured_from_database(self):
         self.post()

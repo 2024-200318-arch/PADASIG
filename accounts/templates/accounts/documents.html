@@ -2,7 +2,7 @@
 {% load static portal_labels %}
 {% block body_class %} portal-page documents-page{% endblock %}
 {% block branding %}{% endblock %}{% block card_header %}{% endblock %}{% block footer %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261121-refine"><link rel="stylesheet" href="{% static 'accounts/announcements.css' %}?v=20261202-section-alignment"><script src="{% static 'accounts/profile.js' %}" defer></script><script src="{% static 'accounts/documents.js' %}?v=20261124-requirement-images" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/profile.css' %}?v=20261121-refine"><link rel="stylesheet" href="{% static 'accounts/announcements.css' %}?v=20261204-senior-pages"><script src="{% static 'accounts/profile.js' %}" defer></script><script src="{% static 'accounts/documents.js' %}?v=20261124-requirement-images" defer></script>{% endblock %}
 {% block content %}
 <div class="portal-shell">
   {% include 'accounts/includes/portal_sidebar.html' %}
@@ -16,7 +16,13 @@
     <div class="documents-list">
       {% for item in document_items %}
       <section class="portal-panel document-block" aria-labelledby="document-title-{{ item.post.pk }}">
-        <div class="portal-panel-title"><span class="portal-icon"><i data-lucide="files" aria-hidden="true"></i></span><div><h2 id="document-title-{{ item.post.pk }}">{% if item.post.benefit %}{{ item.post.benefit.name }}{% else %}{% label 'Pangkalahatang Anunsiyo' 'General announcement' %}{% endif %}</h2><small>{{ item.post.title }}</small></div></div>
+        <div class="document-block-head">
+          <div class="document-block-title">
+            <h2 id="document-title-{{ item.post.pk }}">{% if item.post.benefit %}{{ item.post.benefit.name }}{% else %}{% label 'Pangkalahatang Anunsiyo' 'General announcement' %}{% endif %}</h2>
+            <p>{{ item.post.title }}</p>
+          </div>
+          {% if item.has_list %}<span class="post-chip inclusion-tag document-status{% if not item.is_included %} not-included{% endif %}">{% if item.is_included %}{% label 'Kasama' 'Included' %}{% else %}{% label 'Hindi kasama' 'Not included' %}{% endif %}</span>{% endif %}
+        </div>
         <dl class="document-facts">
           <div><dt>{% label 'Petsa' 'Date' %}</dt><dd>{% if item.post.payout_date %}{{ item.post.payout_date|date:"F j, Y" }}{% else %}{% label 'Ipapahayag pa' 'To be announced' %}{% endif %}</dd></div>
           <div><dt>{% label 'Oras' 'Time' %}</dt><dd>{% if item.post.payout_start_time and item.post.payout_end_time %}{{ item.post.payout_start_time|time:"g:i A" }}–{{ item.post.payout_end_time|time:"g:i A" }}{% else %}{% label 'Ipapahayag pa' 'To be announced' %}{% endif %}</dd></div>

@@ -4,6 +4,8 @@ from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.utils import timezone
 
+from .chatbot.history import reset_chatbot_session
+
 
 class SeniorSessionMiddleware:
     """Senior-only gates; Django staff administration keeps its own session flow."""
@@ -38,6 +40,7 @@ class SeniorSessionMiddleware:
         now = timezone.now().timestamp()
         last = request.session.get("senior_activity", 0)
         if now - last >= settings.SENIOR_IDLE_SECONDS:
+            reset_chatbot_session(request.session)
             logout(request)
             if api:
                 return JsonResponse({"expired": True}, status=401)

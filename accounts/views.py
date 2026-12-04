@@ -17,6 +17,7 @@ import mimetypes
 from .models import ChangeLog, Senior, SeniorInvitation
 from .profile_pictures import validated_profile_picture
 from .security import authenticate_senior
+from .chatbot.history import reset_chatbot_session
 
 
 def page(request, template, **context):
@@ -435,6 +436,7 @@ def language(request):
 @require_POST
 def sign_out(request):
     language = request.session.get("portal_language", "en")
+    reset_chatbot_session(request.session)
     logout(request)
     request.session["portal_language"] = language
     return redirect("accounts:login")
