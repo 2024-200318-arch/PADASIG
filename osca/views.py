@@ -31,6 +31,11 @@ class StaffLoginView(LoginView):
             return redirect("osca:announcements")
         return super().get(request, *args, **kwargs)
 
+    def form_valid(self, form):
+        # The first authenticated destination consumes this one-use flag.
+        self.request.session["osca_login_loading_pending"] = True
+        return super().form_valid(form)
+
 
 class StaffLogoutView(OSCAMemberRequiredMixin, LogoutView):
     next_page = reverse_lazy("osca:login")

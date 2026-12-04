@@ -18,8 +18,8 @@
         <td>{{ account.is_active|yesno:'Enabled,Inactive' }}</td>
         <td class="staff-actions-cell">
           <div class="staff-account-actions" data-staff-actions>
-            <button class="staff-actions-trigger" type="button" aria-expanded="false" aria-controls="staff-actions-menu-{{ account.pk }}" aria-label="Actions for administrator {{ account.username }}" data-staff-actions-trigger>
-              {% include 'osca/components/icon.html' with name='more' %}<span>Actions</span>
+            <button class="staff-actions-trigger" type="button" aria-expanded="false" aria-controls="staff-actions-menu-{{ account.pk }}" aria-label="Actions for {{ account.username }}" data-staff-actions-trigger>
+              {% include 'osca/components/icon.html' with name='more' %}
             </button>
             <div class="staff-actions-menu" id="staff-actions-menu-{{ account.pk }}" role="menu" aria-label="Actions for {{ account.username }}" data-staff-actions-menu hidden>
               {% if not account.authorized %}

@@ -21,6 +21,19 @@ document.querySelectorAll("[data-password]").forEach((button) => {
   });
 });
 
+const privacyAgreement = document.querySelector("[data-privacy-agreement]");
+const privacySubmit = document.querySelector("[data-privacy-submit]");
+if (privacyAgreement && privacySubmit) {
+  const syncPrivacyAgreement = () => {
+    privacySubmit.disabled = !privacyAgreement.checked;
+    privacySubmit.setAttribute("aria-disabled", String(!privacyAgreement.checked));
+    if (privacyAgreement.checked) privacyAgreement.removeAttribute("aria-invalid");
+  };
+  privacyAgreement.addEventListener("change", syncPrivacyAgreement);
+  window.addEventListener("pageshow", syncPrivacyAgreement);
+  syncPrivacyAgreement();
+}
+
 // Login-only feedback. The form still submits to Django.
 const loginForm = document.getElementById("login-form");
 if (loginForm) {

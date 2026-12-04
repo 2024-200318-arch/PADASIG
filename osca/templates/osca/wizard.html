@@ -1,6 +1,6 @@
 {% extends 'osca/shell.html' %}{% load static %}
 {% block title %}Announcement wizard | PADASIG OSCA{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'osca/wizard.css' %}"><script src="{% static 'osca/wizard.js' %}" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'osca/wizard.css' %}?v=20261204-benefit-combobox-1"><script src="{% static 'osca/wizard.js' %}?v=20261204-benefit-combobox-1" defer></script>{% endblock %}
 {% block workspace %}
 <section class="panel wizard" aria-labelledby="wizard-title">
 <header class="section-heading"><div><h1 id="wizard-title">{% if announcement.pk %}Edit announcement{% else %}Create announcement{% endif %}</h1><p class="muted">PADASIG OSCA Administration{% if announcement.pk %} · Revision {{ announcement.revision_number }}{% endif %}</p></div><span class="status status-draft">Draft</span></header>
@@ -12,7 +12,7 @@
 <form id="wizard-form" method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
 <section class="wizard-step" data-step="1"><h2 tabindex="-1">Announcement</h2>
 {% include 'osca/components/wizard_field.html' with field=form.title %}
-<div class="field-grid">{% include 'osca/components/wizard_field.html' with field=form.benefit %}{% include 'osca/components/wizard_field.html' with field=form.post_type %}</div>
+<div class="field-grid">{% include 'osca/components/benefit_combobox.html' %}{% include 'osca/components/wizard_field.html' with field=form.post_type %}</div>
 {% include 'osca/components/wizard_field.html' with field=form.body %}
 <div class="field-grid">{% include 'osca/components/wizard_field.html' with field=form.publish_date %}{% include 'osca/components/wizard_field.html' with field=form.deadline %}</div>
 {% include 'osca/components/upload.html' with name='photo' label='Announcement poster' accept='.png,.jpg,.jpeg,.webp' formats='PNG, JPG or WebP' size='5' limit='5242880' %}

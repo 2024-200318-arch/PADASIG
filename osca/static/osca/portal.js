@@ -3,7 +3,7 @@
   const root = document.documentElement;
   const safeRead = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
   const safeWrite = (key, value) => { try { localStorage.setItem(key, value); } catch (_) { /* Keep the active session preference. */ } };
-  let portalLanguage = safeRead(languageKey) === 'fil' ? 'fil' : 'en';
+  let portalLanguage = 'en';
   const themeLabels = {
     en: { light: 'Switch to light mode', dark: 'Switch to dark mode' },
     fil: { light: 'Lumipat sa light mode', dark: 'Lumipat sa dark mode' },
@@ -164,6 +164,84 @@
     });
   });
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const loginLoader = document.querySelector('[data-admin-login-loader]');
+  if (loginLoader) {
+    const logoFill = loginLoader.querySelector('.admin-loading-logo-fill');
+    let destinationReady = document.readyState === 'complete';
+    let holdComplete = reducedMotion;
+    let dismissed = false;
+
+    const dismissWhenReady = () => {
+      if (dismissed || !destinationReady || !holdComplete) return;
+      dismissed = true;
+      loginLoader.classList.add('is-fading');
+      const remove = event => {
+        if (event && event.propertyName !== 'opacity') return;
+        loginLoader.remove();
+      };
+      loginLoader.addEventListener('transitionend', remove);
+      setTimeout(remove, reducedMotion ? 0 : 250);
+    };
+
+    const markDestinationReady = () => {
+      destinationReady = true;
+      dismissWhenReady();
+    };
+
+    if (destinationReady) requestAnimationFrame(markDestinationReady);
+    else window.addEventListener('load', markDestinationReady, { once:true });
+
+    if (reducedMotion || !logoFill) {
+      loginLoader.classList.add('is-filled');
+      dismissWhenReady();
+    } else {
+      const finishFill = event => {
+        if (event.animationName !== 'admin-logo-fill') return;
+        loginLoader.classList.add('is-filled');
+        loginLoader.classList.remove('is-animating');
+        setTimeout(() => {
+          holdComplete = true;
+          dismissWhenReady();
+        }, 150);
+      };
+      logoFill.addEventListener('animationend', finishFill, { once:true });
+
+      // Paint the explicit 0% state before starting each login's fill.
+      loginLoader.classList.remove('is-animating', 'is-filled', 'is-fading');
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        loginLoader.classList.add('is-animating');
+      }));
+    }
+  }
+
+  const logoutDialog = document.querySelector('[data-logout-dialog]');
+  const logoutTrigger = document.querySelector('[data-logout-open]');
+  const logoutCancel = document.querySelector('[data-logout-cancel]');
+  const logoutForm = document.getElementById('sidebar-logout-form');
+  if (logoutDialog && logoutTrigger && logoutCancel && logoutForm) {
+    const focusable = () => [...logoutDialog.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled)')];
+    const closeLogout = (restoreFocus = true) => {
+      if (logoutDialog.open) logoutDialog.close();
+      if (restoreFocus) logoutTrigger.focus();
+    };
+    logoutTrigger.addEventListener('click', () => {
+      if (logoutDialog.open) return;
+      logoutDialog.showModal();
+      requestAnimationFrame(() => logoutCancel.focus());
+    });
+    logoutCancel.addEventListener('click', () => closeLogout());
+    logoutDialog.addEventListener('cancel', event => { event.preventDefault(); closeLogout(); });
+    logoutDialog.addEventListener('keydown', event => {
+      if (event.key !== 'Tab') return;
+      const controls = focusable();
+      if (!controls.length) return;
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
+    logoutForm.addEventListener('submit', () => closeLogout(false));
+  }
+
   const bindInsightPosters = (scope = document) => {
     scope.querySelectorAll('[data-insight-poster]').forEach(image => {
       if (image.dataset.insightPosterBound) return;

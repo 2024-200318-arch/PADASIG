@@ -7,11 +7,96 @@
   let step = 1, reached = 1, generation = 0, dirty = false, saving = null, bypass = false, leaveAction = null, reviewToken = '', smsPage = 1, smsSearchTimer = null;
   let stepStates = state.step_states || {};
   const status = $('#save-status'), errors = $('#wizard-errors'), dialog = $('#leave-dialog');
+  const benefitBox = $('[data-benefit-combobox]'), benefitSelect = form.elements.benefit;
+  const benefitSearch = $('#id_benefit_search'), benefitNewName = $('#id_benefit_new_name');
   function changed(event) {
     if (event && event.target.closest('#publish-controls')) return;
     generation++; dirty = true; reviewToken = ''; status.textContent = 'Unsaved changes';
     if ($('#publish-controls')) $('#publish-controls').hidden = true;
   }
+  function normalizeBenefitName(value) { return value.replace(/\s+/g, ' ').trim(); }
+  function initializeBenefitCombobox() {
+    if (!benefitBox || !benefitSelect || !benefitSearch) return null;
+    const list = $('.benefit-combobox-options', benefitBox), source = $('.benefit-select-source', benefitBox);
+    const toggle = $('.benefit-combobox-toggle', benefitBox), canAdd = benefitBox.dataset.canAdd === 'true';
+    let items = [], active = -1;
+    const sourceOptions = () => [...benefitSelect.options].map(option => ({
+      kind: 'existing', value: option.value, label: option.textContent.trim(),
+      selected: option.selected,
+    }));
+    const syncInput = () => {
+      const selected = benefitSelect.selectedOptions[0];
+      benefitSearch.value = selected ? selected.textContent.trim() : 'General announcement (no program)';
+    };
+    const close = () => {
+      benefitBox.classList.remove('is-open'); list.hidden = true; active = -1;
+      benefitSearch.setAttribute('aria-expanded', 'false'); benefitSearch.removeAttribute('aria-activedescendant');
+    };
+    const choose = item => {
+      if (item.kind === 'add') {
+        benefitSelect.value = ''; benefitNewName.value = item.label;
+        benefitSearch.value = item.label;
+      } else {
+        benefitSelect.value = item.value; benefitNewName.value = '';
+        benefitSearch.value = item.label;
+      }
+      close(); benefitSelect.dispatchEvent(new Event('change', {bubbles:true})); benefitSearch.focus();
+    };
+    const setActive = index => {
+      active = Math.max(0, Math.min(index, items.length - 1));
+      list.querySelectorAll('[role=option]').forEach((option, i) => option.classList.toggle('is-active', i === active));
+      const option = list.querySelectorAll('[role=option]')[active];
+      if (option) { benefitSearch.setAttribute('aria-activedescendant', option.id); option.scrollIntoView({block:'nearest'}); }
+    };
+    const render = (showAll = false) => {
+      const query = showAll ? '' : normalizeBenefitName(benefitSearch.value), folded = query.toLocaleLowerCase();
+      const options = sourceOptions();
+      const exact = options.some(option => option.label.toLocaleLowerCase() === folded);
+      items = options.filter(option => !folded || option.label.toLocaleLowerCase().includes(folded));
+      if (canAdd && query && !exact) items.push({kind:'add', value:'', label:query});
+      list.replaceChildren(); active = -1;
+      if (!items.length) {
+        const empty = document.createElement('p'); empty.className = 'benefit-combobox-empty'; empty.textContent = 'No matching benefit programs.'; list.append(empty);
+      }
+      items.forEach((item, index) => {
+        const option = document.createElement('button'); option.type = 'button'; option.id = `benefit-option-${index}`;
+        option.className = `benefit-combobox-option${item.kind === 'add' ? ' is-add' : ''}`; option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', String(item.kind === 'existing' && item.value === benefitSelect.value));
+        option.textContent = item.kind === 'add' ? `Add “${item.label}” as a new benefit program` : item.label;
+        option.addEventListener('mousedown', event => event.preventDefault()); option.addEventListener('click', () => choose(item));
+        list.append(option);
+      });
+      benefitBox.classList.add('is-open'); list.hidden = false; benefitSearch.setAttribute('aria-expanded', 'true');
+    };
+    benefitSearch.addEventListener('focus', () => { benefitSearch.select(); render(true); });
+    benefitSearch.addEventListener('input', () => { benefitNewName.value = ''; render(); clearFieldError(benefitSearch); });
+    benefitSearch.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { close(); return; }
+      if (!['ArrowDown','ArrowUp','Home','End','Enter'].includes(event.key)) return;
+      event.preventDefault();
+      if (list.hidden) render();
+      if (event.key === 'ArrowDown') setActive(active + 1);
+      else if (event.key === 'ArrowUp') setActive(active < 0 ? items.length - 1 : active - 1);
+      else if (event.key === 'Home') setActive(0);
+      else if (event.key === 'End') setActive(items.length - 1);
+      else if (event.key === 'Enter' && active >= 0) choose(items[active]);
+    });
+    toggle.addEventListener('click', () => { if (list.hidden) { benefitSearch.focus(); render(true); } else close(); });
+    document.addEventListener('click', event => { if (!benefitBox.contains(event.target)) close(); });
+    source.classList.add('is-enhanced'); syncInput();
+    return {
+      sync(result) {
+        benefitNewName.value = '';
+        if (result) {
+          let option = [...benefitSelect.options].find(item => item.value === String(result.id));
+          if (!option) { option = new Option(result.name, result.id); benefitSelect.add(option); }
+          option.textContent = result.name; benefitSelect.value = String(result.id);
+        } else benefitSelect.value = '';
+        syncInput(); close();
+      },
+    };
+  }
+  const benefitCombobox = initializeBenefitCombobox();
   const gsmBasic = new Set('@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà');
   const gsmExtended = new Set('^{}\\[~]|€');
   function messageMetrics(message) {
@@ -219,7 +304,7 @@
   $('#sms-preview-done').addEventListener('click', () => smsPreviewDialog.close());
   smsPreviewDialog.addEventListener('click', event => { if (event.target === smsPreviewDialog) smsPreviewDialog.close(); });
   document.querySelectorAll('[data-add]').forEach(button => button.addEventListener('click', () => { $('.requirement-text', addRow({audience: button.dataset.add})).focus(); changed(); }));
-  form.addEventListener('input', event => { clearFieldError(event.target); changed(event); });
+  form.addEventListener('input', event => { clearFieldError(event.target); if (event.target !== benefitSearch) changed(event); });
   form.addEventListener('change', event => { clearFieldError(event.target); changed(event); });
   form.addEventListener('submit', e => e.preventDefault());
   const rows = () => [...document.querySelectorAll('.requirement-row')].map(row => ({key: row.dataset.key, audience: row.dataset.audience, text: $('.requirement-text', row).value, reference_id: row.referenceId, remove_image: $('.upload', row).dataset.removed === 'true'}));
@@ -234,6 +319,7 @@
     saving = (async () => {
       try {
         const result = await request(state.save_url, data); Object.assign(state, result); stepStates = result.step_states || stepStates; history.replaceState(null, '', result.edit_url);
+        if (snapshot === generation) benefitCombobox?.sync(result.benefit);
         uploads.forEach(([input, file]) => { if (file && input.files[0] === file) input.value = ''; });
         result.requirements.forEach(data => { const row = [...document.querySelectorAll('.requirement-row')].find(r => r.dataset.key === data.key); if (row) { row.referenceId = data.reference_id; const box = $('.upload', row); if (snapshot === generation) box.dataset.removed = 'false'; storedFile(box, data.url ? {url: data.url} : null); } });
         document.querySelectorAll('[data-upload]').forEach(box => { if (snapshot === generation) { box.dataset.removed = 'false'; $('input[type=hidden]', box).value = ''; } storedFile(box, result.files[box.dataset.upload]); });

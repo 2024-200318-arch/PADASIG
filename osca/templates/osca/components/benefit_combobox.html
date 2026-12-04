@@ -1,0 +1,16 @@
+<div class="wizard-field benefit-combobox" data-benefit-combobox data-can-add="{{ can_add_benefit|yesno:'true,false' }}">
+  <label for="id_benefit_search">{{ form.benefit.label }}</label>
+  <div class="benefit-combobox-control">
+    <input id="id_benefit_search" type="search" autocomplete="off" maxlength="150"
+      role="combobox" aria-autocomplete="list" aria-expanded="false"
+      aria-controls="benefit-options" placeholder="Search benefit programs">
+    <button class="benefit-combobox-toggle" type="button" aria-label="Show benefit programs" tabindex="-1">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+    </button>
+    <div class="benefit-combobox-options" id="benefit-options" role="listbox" hidden></div>
+  </div>
+  <div class="benefit-select-source">{{ form.benefit }}</div>
+  <input id="id_benefit_new_name" type="hidden" name="benefit_new_name" value="">
+  {% if can_add_benefit %}<small>Search existing programs or explicitly choose Add to create a new one.</small>{% else %}<small>Search and select an existing benefit program.</small>{% endif %}
+  <p class="field-error" id="benefit-error" data-error="benefit" hidden></p>
+</div>

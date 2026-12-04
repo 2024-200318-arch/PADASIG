@@ -13,9 +13,11 @@
   const typing = root.querySelector("[data-chatbox-typing]");
   const csrfToken = form.querySelector("[name=csrfmiddlewaretoken]").value;
   const initialMarkup = conversation.innerHTML;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let busy = false;
   let requestNumber = 0;
   let activeController = null;
+  let activeRequest = null;
 
   const setIcons = () => window.lucide?.createIcons?.({ attrs: { "stroke-width": 2 } });
   const scrollToLatest = () => window.requestAnimationFrame(() => {
@@ -31,19 +33,36 @@
     'button:not([disabled]), a[href], textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
   )].filter((element) => !element.hidden && element.offsetParent !== null);
 
-  function openPanel() {
+  const postAction = (payload, { keepalive = false } = {}) => fetch(root.dataset.endpoint, {
+    method: "POST",
+    credentials: "same-origin",
+    keepalive,
+    headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+    body: JSON.stringify(payload),
+  });
+
+  const persistOpenState = (isOpen) => {
+    postAction(
+      { action: "set_open", is_open: isOpen },
+      { keepalive: true },
+    ).catch(() => {});
+  };
+
+  function openPanel({ focus = true, persist = true } = {}) {
     panel.hidden = false;
     launcher.setAttribute("aria-expanded", "true");
     launcher.setAttribute("aria-label", root.dataset.closeLabel);
     document.body.classList.add("chatbox-is-open");
-    window.setTimeout(() => input.focus(), 0);
+    if (persist) persistOpenState(true);
+    if (focus) window.setTimeout(() => input.focus(), 0);
   }
 
-  function closePanel() {
+  function closePanel({ persist = true } = {}) {
     panel.hidden = true;
     launcher.setAttribute("aria-expanded", "false");
     launcher.setAttribute("aria-label", root.dataset.openLabel);
     document.body.classList.remove("chatbox-is-open");
+    if (persist) persistOpenState(false);
     launcher.focus();
   }
 
@@ -211,12 +230,39 @@
     scrollToLatest();
   }
 
+  function renderInterrupted(entry) {
+    const row = appendMessage("user", entry.text || "");
+    const bubble = row.querySelector(".chatbox-bubble");
+    bubble.append(createElement("p", "chatbox-interrupted-note", root.dataset.interruptedMessage));
+    const retry = createElement("button", "chatbox-retry-button", root.dataset.retryLabel);
+    retry.type = "button";
+    retry.dataset.chatboxRetry = JSON.stringify(entry.payload || {});
+    retry.dataset.chatboxRetryLabel = entry.text || "";
+    bubble.append(retry);
+  }
+
+  function renderHistory(history) {
+    if (!history?.length) return;
+    conversation.innerHTML = "";
+    history.forEach((entry) => {
+      if (entry.role === "assistant" && entry.response) renderResponse(entry.response);
+      if (entry.role === "user") {
+        if (entry.status === "interrupted") renderInterrupted(entry);
+        else appendMessage("user", entry.text || "");
+      }
+    });
+    setIcons();
+    scrollToLatest();
+  }
+
   async function requestChat(payload, userLabel = "") {
     if (busy) return;
     if (userLabel) appendMessage("user", userLabel);
     const currentRequest = ++requestNumber;
+    const requestId = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
     activeController?.abort();
     activeController = new AbortController();
+    activeRequest = { requestId, payload, userLabel };
     setBusy(true);
     try {
       const response = await fetch(root.dataset.endpoint, {
@@ -224,24 +270,36 @@
         credentials: "same-origin",
         signal: activeController.signal,
         headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken, "X-Requested-With": "XMLHttpRequest" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, request_id: requestId, user_label: userLabel }),
       });
       const data = await response.json().catch(() => ({}));
       if (currentRequest !== requestNumber) return;
-      if (!response.ok) throw new Error(data.message || root.dataset.errorMessage);
+      if (!response.ok) throw new Error(data.cancelled ? root.dataset.interruptedMessage : (data.message || root.dataset.errorMessage));
       renderResponse(data);
     } catch (error) {
-      if (error.name !== "AbortError" && currentRequest === requestNumber) renderResponse({ message: error.message || root.dataset.errorMessage });
+      if (error.name !== "AbortError" && currentRequest === requestNumber) {
+        renderResponse({ message: error.message || root.dataset.errorMessage });
+      }
     } finally {
       if (currentRequest === requestNumber) {
         setBusy(false);
         activeController = null;
-        input.focus();
+        activeRequest = null;
+        if (!document.hidden && !panel.hidden) input.focus();
       }
     }
   }
 
   root.addEventListener("click", (event) => {
+    const retryButton = event.target.closest("[data-chatbox-retry]");
+    if (retryButton) {
+      let retryPayload = {};
+      try { retryPayload = JSON.parse(retryButton.dataset.chatboxRetry); } catch (_) { return; }
+      const label = retryButton.dataset.chatboxRetryLabel || "";
+      retryButton.closest(".chatbox-message")?.remove();
+      requestChat(retryPayload, label);
+      return;
+    }
     const intentButton = event.target.closest("[data-chatbox-intent]");
     if (intentButton) requestChat({ intent: intentButton.dataset.chatboxIntent }, intentButton.textContent.trim());
   });
@@ -251,19 +309,16 @@
     if (busy) return;
     ++requestNumber;
     activeController?.abort();
-    conversation.innerHTML = initialMarkup;
-    input.value = "";
-    setBusy(false);
-    setIcons();
     try {
-      await fetch(root.dataset.endpoint, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken, "X-Requested-With": "XMLHttpRequest" },
-        body: JSON.stringify({ action: "clear" }),
-      });
+      const response = await postAction({ action: "clear" });
+      if (!response.ok) throw new Error();
+      conversation.innerHTML = initialMarkup;
+      input.value = "";
+      setBusy(false);
+      setIcons();
+      scrollToLatest();
     } catch (_) {
-      // The visible conversation is still safely reset if the server is offline.
+      renderResponse({ message: root.dataset.errorMessage });
     }
     input.focus();
   });
@@ -312,5 +367,38 @@
       first.focus();
     }
   });
-  setIcons();
+
+  window.addEventListener("pagehide", () => {
+    if (!activeRequest) return;
+    ++requestNumber;
+    activeController?.abort();
+    postAction({
+      action: "cancel",
+      request_id: activeRequest.requestId,
+      payload: activeRequest.payload,
+      user_label: activeRequest.userLabel,
+    }, { keepalive: true }).catch(() => {});
+    activeRequest = null;
+    activeController = null;
+    setBusy(false);
+  });
+
+  async function initializeChatbox() {
+    setIcons();
+    try {
+      const response = await postAction({ action: "state" });
+      if (!response.ok) return;
+      const state = await response.json();
+      renderHistory(state.history);
+      if (state.is_open) openPanel({ focus: false, persist: false });
+      if (state.play_mascot_animation && !reducedMotion) {
+        launcher.classList.add("is-session-welcome");
+        launcher.addEventListener("animationend", () => launcher.classList.remove("is-session-welcome"), { once: true });
+      }
+    } catch (_) {
+      // The static welcome remains usable if session state cannot be restored.
+    }
+  }
+
+  initializeChatbox();
 })();

@@ -238,6 +238,10 @@ def consent(request):
     if request.senior.consent_accepted_at:
         return redirect(next_step(request.senior))
     if request.method == "POST":
+        if request.senior.must_change_password:
+            return redirect("accounts:password")
+        if request.POST.get("consent_agreed") != "1":
+            return page(request, "consent", consent_error=True)
         with transaction.atomic():
             senior = Senior.objects.select_for_update().get(pk=request.senior.pk)
             if senior.must_change_password:

@@ -1,5 +1,91 @@
-{% if errors %}<div class="notice error"><strong>Publication is blocked.</strong><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>{% if report_url %}<a href="{{ report_url }}">Download validation error report</a>{% endif %}</div>{% else %}<div class="notice"><strong>Validation passed.</strong> {{ summary.beneficiary_count }} registered beneficiaries validated.{% if not announcement.list_file %} No beneficiary list attached.{% endif %}</div>{% endif %}
-<div class="review-grid"><section><h3>Announcement</h3><dl><dt>Title</dt><dd>{{ announcement.title }}</dd><dt>Benefit</dt><dd>{{ announcement.benefit|default:'General announcement' }}</dd><dt>Type</dt><dd>{{ announcement.get_post_type_display }}</dd><dt>Publication date</dt><dd>{{ announcement.publish_date|date:'F j, Y' }}</dd><dt>Deadline</dt><dd>{{ announcement.deadline|date:'F j, Y'|default:'Not provided' }}</dd></dl></section><section><h3>Payout details</h3><dl><dt>Date</dt><dd>{{ announcement.payout_date|date:'F j, Y'|default:'To be announced' }}</dd><dt>Time</dt><dd>{% if announcement.payout_start_time %}{{ announcement.payout_start_time|time:'g:i A' }}–{{ announcement.payout_end_time|time:'g:i A' }}{% else %}To be announced{% endif %}</dd><dt>Venue</dt><dd>{{ announcement.venue|default:'To be announced' }}</dd><dt>Amount</dt><dd>{% if announcement.amount != None %}₱{{ announcement.amount }}{% else %}Not provided{% endif %}</dd></dl></section></div>
-<section class="review-files"><h3>Uploaded files</h3>{% for kind,file in files.items %}<p><strong>{% if kind == 'list_file' %}Private CSV{% elif kind == 'pdf_file' %}Redacted PDF{% else %}Poster{% endif %}:</strong> {{ file.name }}</p>{% empty %}<p>No files uploaded.</p>{% endfor %}<p>PDF shown to seniors: {{ announcement.show_list_to_seniors|yesno:'Yes,No' }}</p></section>
-<section class="review-sms"><div class="sms-section-heading"><h3>SMS batch</h3><span class="simulation-badge">{{ sms.mode_label }}</span></div><div class="review-grid"><dl><dt>Notifications</dt><dd>{{ sms.enabled|yesno:'Enabled,Disabled' }}</dd><dt>Message</dt><dd>{% if sms.message %}{{ sms.message }}{% else %}Not configured{% endif %}</dd><dt>Estimated segments</dt><dd>{{ sms.metrics.segments }} per valid recipient</dd></dl><dl><dt>Total beneficiaries</dt><dd>{{ sms.summary.total }}</dd><dt>Valid recipients</dt><dd>{{ sms.summary.valid }}</dd><dt>Invalid, missing or duplicate</dt><dd>{{ sms.summary.invalid }}</dd></dl></div>{% if sms.mode == 'live' %}<p class="muted">Live dispatch requires a separate explicit confirmation. Provider acceptance is not proof of delivery.</p>{% else %}<p class="muted">This creates a simulation record only. No provider request will be made and it will not count as live delivery.</p>{% endif %}</section>
-<section class="senior-preview" aria-label="Senior-side announcement preview"><h3>Senior-side preview</h3><p class="muted">Preview only. Individual inclusion status is shown to each senior from the published list; no senior is impersonated here.</p><article><header><strong>Pasig City OSCA</strong><p>{{ announcement.publish_date|date:'F j, Y' }}</p></header><span class="status">{{ announcement.benefit|default:'Pangkalahatang Anunsiyo' }}</span><h2>{{ announcement.title }}</h2>{% if files.photo %}<img src="{{ files.photo.url }}" alt="Announcement poster" class="review-poster">{% endif %}<p class="post-body">{{ announcement.body|linebreaksbr }}</p><div class="requirements-grid"><section><h3>For Senior</h3><ul>{% for row in requirements %}{% if row.audience == 'senior' %}<li>{{ row.text }}{% if row.url %}<a href="{{ row.url }}" target="_blank" rel="noopener">See Image</a>{% endif %}</li>{% endif %}{% endfor %}</ul></section><section><h3>For Proxy</h3><ul>{% for row in requirements %}{% if row.audience == 'proxy' %}<li>{{ row.text }}{% if row.url %}<a href="{{ row.url }}" target="_blank" rel="noopener">See Image</a>{% endif %}</li>{% endif %}{% endfor %}</ul></section></div>{% if announcement.help_desk_note %}<p>{{ announcement.help_desk_note|linebreaksbr }}</p>{% endif %}{% if announcement.show_list_to_seniors and files.pdf_file %}<a href="{{ files.pdf_file.url }}" target="_blank" rel="noopener">View the PDF list</a>{% endif %}<p class="muted">Updated by OSCA on {{ announcement.updated_at|date:'F j, Y' }}</p></article></section>
+<div class="announcement-review">
+  {% if errors %}
+  <div class="overview-validation-banner is-error" role="alert">
+    {% include 'osca/components/icon.html' with name='alert' %}
+    <div><strong>Publication is blocked.</strong><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>{% if report_url %}<a href="{{ report_url }}">Download validation error report</a>{% endif %}</div>
+  </div>
+  {% else %}
+  <div class="overview-validation-banner is-valid" role="status">
+    {% include 'osca/components/icon.html' with name='check' %}
+    <p><strong>Validation passed.</strong> {{ summary.beneficiary_count }} registered beneficiaries validated.{% if not announcement.list_file %} No beneficiary list attached.{% endif %}</p>
+  </div>
+  {% endif %}
+
+  <div class="overview-detail-grid">
+    <section class="overview-card overview-facts-card" aria-labelledby="announcement-facts-title">
+      <h2 id="announcement-facts-title">Announcement</h2>
+      <dl class="overview-fact-list">
+        <div><dt>Title</dt><dd>{{ announcement.title }}</dd></div>
+        <div><dt>Benefit</dt><dd>{{ announcement.benefit|default:'General announcement' }}</dd></div>
+        <div><dt>Type</dt><dd>{{ announcement.get_post_type_display }}</dd></div>
+        <div><dt>Publication date</dt><dd>{{ announcement.publish_date|date:'F j, Y' }}</dd></div>
+        <div><dt>Deadline</dt><dd>{{ announcement.deadline|date:'F j, Y'|default:'Not provided' }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="overview-card overview-payout-card" aria-labelledby="payout-details-title">
+      <h2 id="payout-details-title">Payout details</h2>
+      <div class="overview-amount"><span>Amount</span><strong>{% if announcement.amount != None %}₱{{ announcement.amount }}{% else %}Not provided{% endif %}</strong></div>
+      <dl class="overview-fact-list">
+        <div><dt>Date</dt><dd>{{ announcement.payout_date|date:'F j, Y'|default:'To be announced' }}</dd></div>
+        <div><dt>Time</dt><dd>{% if announcement.payout_start_time %}{{ announcement.payout_start_time|time:'g:i A' }}–{{ announcement.payout_end_time|time:'g:i A' }}{% else %}To be announced{% endif %}</dd></div>
+        <div><dt>Venue</dt><dd>{{ announcement.venue|default:'To be announced' }}</dd></div>
+      </dl>
+    </section>
+  </div>
+
+  <section class="overview-card overview-files-card" aria-labelledby="uploaded-files-title">
+    <h2 id="uploaded-files-title">Uploaded files</h2>
+    <div class="overview-file-list">
+      {% for kind,file in files.items %}
+      <div class="overview-file-row">
+        <span class="overview-file-icon" aria-hidden="true">{% if kind == 'list_file' %}{% include 'osca/components/icon.html' with name='table' %}{% elif kind == 'pdf_file' %}{% include 'osca/components/icon.html' with name='file-pdf' %}{% else %}{% include 'osca/components/icon.html' with name='image' %}{% endif %}</span>
+        <p><strong>{% if kind == 'list_file' %}Private CSV{% elif kind == 'pdf_file' %}Redacted PDF{% else %}Poster{% endif %}:</strong> <span>{{ file.name }}</span></p>
+        <a class="button secondary overview-file-action" href="{{ file.url }}" target="_blank" rel="noopener" aria-label="{% if kind == 'list_file' %}See private CSV{% elif kind == 'pdf_file' %}See redacted PDF{% else %}See poster{% endif %}">{% include 'osca/components/icon.html' with name='eye' %}<span>See</span></a>
+      </div>
+      {% empty %}
+      <p class="overview-empty-state">No files uploaded.</p>
+      {% endfor %}
+    </div>
+    <p class="overview-pdf-visibility"><span>PDF shown to seniors</span><strong>{{ announcement.show_list_to_seniors|yesno:'Yes,No' }}</strong></p>
+  </section>
+
+  <section class="overview-card overview-sms-card" aria-labelledby="sms-batch-title">
+    <header class="overview-card-heading sms-section-heading">
+      <div class="overview-heading-with-icon"><span aria-hidden="true">{% include 'osca/components/icon.html' with name='message' %}</span><h2 id="sms-batch-title">SMS batch</h2></div>
+      <span class="simulation-badge{% if sms.mode == 'live' %} is-live{% endif %}">{{ sms.mode_label }}</span>
+    </header>
+    <p class="overview-notification-state"><span>Notifications</span><strong class="{% if sms.enabled %}is-enabled{% endif %}">{{ sms.enabled|yesno:'Enabled,Disabled' }}</strong></p>
+    <div class="overview-sms-summary" aria-label="SMS recipient summary">
+      <div><strong>{{ sms.summary.total }}</strong><span>Total beneficiaries</span></div>
+      <div><strong>{{ sms.summary.valid }}</strong><span>Valid recipients</span></div>
+      <div><strong>{{ sms.summary.invalid }}</strong><span>Invalid, missing or duplicate</span></div>
+    </div>
+    <div class="overview-message-block"><h3>Message</h3><p>{% if sms.message %}{{ sms.message }}{% else %}Not configured{% endif %}</p></div>
+    <p class="overview-segments"><span>Estimated segments</span><strong>{{ sms.metrics.segments }} per valid recipient</strong></p>
+    <div class="overview-sms-note">{% include 'osca/components/icon.html' with name='info' %}<p>{% if sms.mode == 'live' %}Live dispatch requires a separate explicit confirmation. Provider acceptance is not proof of delivery.{% else %}This creates a simulation record only. No provider request will be made and it will not count as live delivery.{% endif %}</p></div>
+  </section>
+
+  <section class="senior-preview" aria-labelledby="senior-preview-title">
+    <h2 id="senior-preview-title">Senior-side preview</h2>
+    <div class="overview-preview-notice">{% include 'osca/components/icon.html' with name='info' %}<p>Preview only. Individual inclusion status is shown to each senior from the published list; no senior is impersonated here.</p></div>
+    <article class="overview-card senior-preview-card">
+      <header class="senior-preview-header">
+        <h3>{{ announcement.title }}</h3>
+        <p class="senior-preview-benefit">{{ announcement.benefit|default:'Pangkalahatang Anunsiyo' }}</p>
+        <div class="senior-preview-meta"><span>{% include 'osca/components/icon.html' with name='building' %}Pasig City OSCA</span><span>{% include 'osca/components/icon.html' with name='calendar' %}{{ announcement.publish_date|date:'F j, Y' }}</span></div>
+      </header>
+      {% if files.photo %}<img src="{{ files.photo.url }}" alt="Poster for {{ announcement.title }}" class="review-poster">{% endif %}
+      <div class="post-body">{{ announcement.body|linebreaksbr }}</div>
+      <div class="requirements-grid overview-requirements">
+        <section><h4>For Senior</h4><ul>{% for row in requirements %}{% if row.audience == 'senior' %}<li><span>{% include 'osca/components/icon.html' with name='user' %}<span>{{ row.text }}</span></span>{% if row.url %}<a class="button secondary" href="{{ row.url }}" target="_blank" rel="noopener" aria-label="See image for senior requirement: {{ row.text }}">{% include 'osca/components/icon.html' with name='eye' %}See Image</a>{% endif %}</li>{% endif %}{% endfor %}</ul></section>
+        <section><h4>For Proxy</h4><ul>{% for row in requirements %}{% if row.audience == 'proxy' %}<li><span>{% include 'osca/components/icon.html' with name='document' %}<span>{{ row.text }}</span></span>{% if row.url %}<a class="button secondary" href="{{ row.url }}" target="_blank" rel="noopener" aria-label="See image for proxy requirement: {{ row.text }}">{% include 'osca/components/icon.html' with name='eye' %}See Image</a>{% endif %}</li>{% endif %}{% endfor %}</ul></section>
+      </div>
+      {% if announcement.help_desk_note %}<div class="overview-reminder">{% include 'osca/components/icon.html' with name='pencil' %}<p>{{ announcement.help_desk_note|linebreaksbr }}</p></div>{% endif %}
+      <footer class="senior-preview-footer">
+        {% if announcement.show_list_to_seniors and files.pdf_file %}<a class="button secondary" href="{{ files.pdf_file.url }}" target="_blank" rel="noopener">{% include 'osca/components/icon.html' with name='document' %}View the PDF list</a>{% endif %}
+        <p>Updated by OSCA on {{ announcement.updated_at|date:'F j, Y' }}</p>
+      </footer>
+    </article>
+  </section>
+</div>

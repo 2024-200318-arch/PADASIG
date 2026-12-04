@@ -8,7 +8,7 @@
   const safeWrite = (key, value) => {
     try { localStorage.setItem(key, value); } catch (_) { /* Preferences remain session-local. */ }
   };
-  const initialLanguage = safeRead(LANGUAGE_KEY) === 'fil' ? 'fil' : 'en';
+  const initialLanguage = 'en';
   root.lang = initialLanguage === 'fil' ? 'fil' : 'en';
 
   const copy = {

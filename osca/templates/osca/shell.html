@@ -2,20 +2,36 @@
 {% block body %}
 <header class="mobile-header"><a href="{% url 'osca:announcements' %}">PADASIG OSCA</a><div class="mobile-header-actions"><button class="icon-button" data-nav-toggle aria-expanded="false" aria-controls="staff-sidebar" aria-label="Toggle navigation">{% include 'osca/components/icon.html' with name='menu' %}</button></div></header>
 <aside class="sidebar" id="staff-sidebar" aria-label="OSCA navigation">
-<a class="sidebar-brand" href="{% url 'osca:announcements' %}" aria-label="PADASIG announcements"><span class="sidebar-brand-mark"><img class="sidebar-logo" src="{% static 'osca/images/padasig-logo-light.png' %}" data-theme-logo data-light-src="{% static 'osca/images/padasig-logo-light.png' %}" data-dark-src="{% static 'osca/images/padasig-logo-dark.png' %}" alt=""></span></a>
+<a class="sidebar-brand" href="{% url 'osca:announcements' %}" aria-label="PADASIG announcements"><span class="sidebar-brand-mark"><img class="sidebar-logo" src="{% static 'osca/images/padasig-logo-light-sidebar.png' %}" data-theme-logo data-light-src="{% static 'osca/images/padasig-logo-light-sidebar.png' %}" data-dark-src="{% static 'osca/images/padasig-logo-dark.png' %}" alt=""></span></a>
 <nav><p class="nav-group nav-group-first">Announcements</p>
 <a {% sidebar_item_attrs 'announcements' %} href="{% url 'osca:announcements' %}">{% include 'osca/components/icon.html' with name='document' %} Announcements</a>
 <a {% sidebar_item_attrs 'inclusions' %} href="{% url 'osca:records' 'inclusions' %}">{% include 'osca/components/icon.html' with name='users' %} Inclusion records</a>
 <a {% sidebar_item_attrs 'reads' %} href="{% url 'osca:records' 'reads' %}">{% include 'osca/components/icon.html' with name='eye' %} Announcement reads</a>
 <p class="nav-group">Accounts</p>
 <a {% sidebar_item_attrs 'seniors' %} href="{% url 'osca:seniors' %}">{% include 'osca/components/icon.html' with name='user' %} Senior Accounts</a>
-<a {% sidebar_item_attrs 'administrators' %} href="{% url 'osca:staff' %}">{% include 'osca/components/icon.html' with name='administrator' %} Administrator Accounts</a>
+<a {% sidebar_item_attrs 'administrators' %} href="{% url 'osca:staff' %}">{% include 'osca/components/icon.html' with name='administrator' %}<span class="nav-label">Administrator Accounts</span></a>
 <a {% sidebar_item_attrs 'activity' %} href="{% url 'osca:activity' %}">{% include 'osca/components/icon.html' with name='history' %} Activity Logs</a>
 </nav>
 <div class="sidebar-bottom">
 <a {% sidebar_item_attrs 'settings' %} href="{% url 'osca:password' %}">{% include 'osca/components/icon.html' with name='settings' %} Account Settings</a>
-<form method="post" action="{% url 'osca:logout' %}">{% csrf_token %}<button class="logout-button" type="submit">{% include 'osca/components/icon.html' with name='logout' %} Log out</button></form>
+<form id="sidebar-logout-form" method="post" action="{% url 'osca:logout' %}">{% csrf_token %}<button class="logout-button" type="button" data-logout-open>{% include 'osca/components/icon.html' with name='logout' %} Log out</button></form>
 </div>
 </aside>
 <main class="workspace" id="main"><div class="workspace-topbar"><div class="workspace-topbar-context">{% block workspace_topbar %}{% endblock %}</div>{% include 'osca/components/display_preferences.html' %}</div>{% block workspace %}{% endblock %}</main>
+<dialog class="logout-confirmation" id="logout-confirmation" aria-labelledby="logout-confirmation-title" aria-describedby="logout-confirmation-message" data-logout-dialog>
+  <h2 id="logout-confirmation-title">Log out?</h2>
+  <p id="logout-confirmation-message">Are you sure you want to log out of the PADASIG admin portal?</p>
+  <div class="dialog-actions dialog-actions-end">
+    <button class="button secondary" type="button" data-logout-cancel>Cancel</button>
+    <button class="button danger" type="submit" form="sidebar-logout-form">Log out</button>
+  </div>
+</dialog>
+{% if request.osca_login_loading %}
+<div class="admin-login-loader" data-admin-login-loader role="status" aria-label="Opening the PADASIG OSCA Admin Portal">
+  <div class="admin-loading-logo" aria-hidden="true">
+    <span class="admin-loading-logo-base"></span>
+    <span class="admin-loading-logo-fill"></span>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

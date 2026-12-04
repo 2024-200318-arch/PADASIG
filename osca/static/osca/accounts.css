@@ -15,11 +15,11 @@
 .staff-page-heading h1{margin-bottom:.45rem}
 .staff-add-button{display:inline-flex;align-items:center;gap:.55rem;white-space:nowrap}
 .staff-add-button .icon{width:20px;height:20px;stroke-width:1.8}
-.staff-account-table table{min-width:720px}
+.staff-account-table table{min-width:540px}
 .staff-actions-heading,.staff-actions-cell{text-align:right}
-.staff-actions-cell{width:150px;overflow:visible!important}
+.staff-actions-cell{width:76px;overflow:visible!important}
 .staff-account-actions{position:relative;display:flex;justify-content:flex-end}
-.staff-actions-trigger{display:inline-flex;min-width:124px;min-height:44px;align-items:center;justify-content:center;gap:.55rem;padding:.55rem .9rem;color:var(--color-text);background:var(--color-surface-subtle);border:1px solid var(--color-input-border);border-radius:10px;font:inherit;font-weight:650;cursor:pointer;transition:color 150ms var(--ease-out),background-color 150ms var(--ease-out),border-color 150ms var(--ease-out)}
+.staff-actions-trigger{display:inline-flex;width:48px;min-width:48px;height:44px;min-height:44px;align-items:center;justify-content:center;padding:.55rem;color:var(--color-text);background:var(--color-surface-subtle);border:1px solid var(--color-input-border);border-radius:10px;font:inherit;cursor:pointer;transition:color 150ms var(--ease-out),background-color 150ms var(--ease-out),border-color 150ms var(--ease-out)}
 .staff-actions-trigger:hover{color:var(--color-link);background:var(--color-surface-tint);border-color:var(--color-accent)}
 .staff-actions-trigger[aria-expanded="true"]{color:var(--color-link);border-color:var(--color-accent-bright);box-shadow:0 0 0 1px var(--color-accent-bright)}
 .staff-actions-trigger:focus-visible{outline:3px solid var(--color-focus);outline-offset:3px}

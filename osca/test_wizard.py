@@ -72,6 +72,70 @@ class AnnouncementWizardTests(TestCase):
         self.assertFalse(InclusionRecord.objects.exists()); self.assertFalse(AnnouncementNotificationDispatch.objects.exists())
         self.assertContains(self.client.get(response.json()['edit_url']), 'All changes saved')
 
+    def test_authorized_staff_can_explicitly_add_normalized_benefit_program(self):
+        response = self.create(
+            benefit='', benefit_new_name='  Barangay   Wellness Program  ',
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        program = Benefit.objects.get(name='Barangay Wellness Program')
+        post = Announcement.objects.get()
+        self.assertEqual(post.benefit, program)
+        self.assertEqual(response.json()['benefit'], {'id': program.pk, 'name': program.name})
+
+    def test_new_benefit_reuses_case_insensitive_match_and_general_remains_available(self):
+        program = Benefit.objects.create(name='Barangay Wellness Program')
+        response = self.create(
+            benefit='', benefit_new_name=' barangay wellness program ',
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(Benefit.objects.filter(name__iexact='Barangay Wellness Program').count(), 1)
+        self.assertEqual(Announcement.objects.get().benefit, program)
+
+        general = self.create(benefit='', benefit_new_name='')
+        self.assertEqual(general.status_code, 200, general.content)
+        self.assertIsNone(Announcement.objects.order_by('pk').last().benefit)
+
+    def test_benefit_creation_requires_permission_on_direct_autosave_request(self):
+        self.administrator_group.permissions.remove(
+            *self.administrator_group.permissions.filter(
+                content_type__app_label='benefits', codename='add_benefit',
+            )
+        )
+        self.publisher = get_user_model().objects.get(pk=self.publisher.pk)
+        self.client.force_login(self.publisher)
+        page = self.client.get(reverse('osca:announcement_create'))
+        self.assertEqual(page.status_code, 200)
+        self.assertFalse(page.context['can_add_benefit'])
+        response = self.client.post(
+            reverse('osca:announcement_create_save'),
+            self.data(
+                creation_token=page.context['initial']['creation_token'],
+                benefit='', benefit_new_name='Unauthorized Program',
+            ),
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Benefit.objects.filter(name='Unauthorized Program').exists())
+        self.assertFalse(Announcement.objects.exists())
+
+    def test_benefit_combobox_permission_and_saved_selection_are_rendered(self):
+        response = self.client.get(reverse('osca:announcement_create'))
+        self.assertContains(response, 'data-can-add="true"')
+        self.assertContains(response, 'General announcement (no program)')
+        created = self.create(benefit=self.benefit.pk)
+        post = Announcement.objects.get(pk=created.json()['id'])
+        reopened = self.client.get(reverse('osca:announcement_edit', args=[post.pk]))
+        self.assertEqual(reopened.context['form']['benefit'].value(), self.benefit.pk)
+
+        self.administrator_group.permissions.remove(
+            *self.administrator_group.permissions.filter(
+                content_type__app_label='benefits', codename='add_benefit',
+            )
+        )
+        self.publisher = get_user_model().objects.get(pk=self.publisher.pk)
+        self.client.force_login(self.publisher)
+        restricted = self.client.get(reverse('osca:announcement_create'))
+        self.assertContains(restricted, 'data-can-add="false"')
+
     def test_next_and_validate_require_content_and_title(self):
         for action in ['next', 'validate']:
             response = self.create(body='', action=action)
@@ -329,6 +393,18 @@ class AnnouncementWizardTests(TestCase):
         post, _ = self.validated_post(); Path(post.list_file.path).unlink()
         response = self.client.get(reverse('osca:announcement_detail', args=[post.pk]))
         self.assertContains(response, 'unavailable'); self.assertFalse(response.context['valid'])
+
+    def test_detail_uses_continuous_accessible_announcement_overview(self):
+        post, result = self.validated_post()
+        response = self.client.get(reverse('osca:announcement_detail', args=[post.pk]))
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertLess(content.index('Uploaded files'), content.index('SMS batch'))
+        self.assertLess(content.index('SMS batch'), content.index('Senior-side preview'))
+        self.assertContains(response, 'aria-label="See private CSV"')
+        self.assertContains(response, result['files']['list_file']['url'])
+        self.assertContains(response, 'Preview only. Individual inclusion status')
+        self.assertContains(response, 'No provider request will be made')
 
     def test_roles_csrf_and_post_only_mutations(self):
         for user in [self.editor, self.senior.user]:

@@ -81,7 +81,7 @@ class OnboardingTests(TestCase):
         self.assertTrue(self.senior.profile_picture.name.endswith(".png"))
         picture = self.client.get("/portal/profile/photo/")
         self.assertEqual(picture.status_code, 302)  # Privacy gate remains mandatory.
-        self.client.post("/setup/privacy/")
+        self.client.post("/setup/privacy/", {"consent_agreed": "1"})
         picture = self.client.get("/portal/profile/photo/")
         self.assertEqual(picture.status_code, 200)
         self.assertEqual(picture["Content-Type"], "image/png")
@@ -90,7 +90,7 @@ class OnboardingTests(TestCase):
 
     def test_profile_photo_update_uses_shared_avatar_and_rejects_invalid_content(self):
         self.finish_with_skip()
-        self.client.post("/setup/privacy/")
+        self.client.post("/setup/privacy/", {"consent_agreed": "1"})
         for path in ["/portal/", "/portal/profile/"]:
             response = self.client.get(path)
             self.assertContains(response, "data-avatar-manager")

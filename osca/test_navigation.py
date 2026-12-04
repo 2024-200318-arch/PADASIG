@@ -116,7 +116,8 @@ class SidebarNavigationRenderingTests(TestCase):
         self.assertIn("osca/theme-init.js", html)
         self.assertIn("osca/theme.js", html)
         self.assertEqual(html.count("data-theme-toggle"), 1)
-        self.assertEqual(html.count("data-language-picker"), 1)
+        self.assertEqual(html.count("data-language-picker"), 0)
+        self.assertNotIn("portal-language-menu", html)
         self.assertIn('class="workspace-topbar"', html)
         self.assertNotIn('class="sidebar-theme-toggle"', html)
         self.assertNotIn("Django Admin", html)
@@ -126,12 +127,21 @@ class SidebarNavigationRenderingTests(TestCase):
         self.assertEqual(html.count('class="sidebar-logo"'), 1)
         self.assertNotIn("sidebar-logo-light", html)
         self.assertNotIn("sidebar-logo-dark", html)
-        self.assertIn("osca/images/padasig-logo-light.png", html)
+        self.assertIn("osca/images/padasig-logo-light-sidebar.png", html)
         self.assertIn("osca/images/padasig-logo-dark.png", html)
         self.assertNotIn("--poster-top", html)
         self.assertNotIn("--poster-bottom", html)
         self.assertIn(reverse("osca:password"), html)
         self.assertIn(reverse("osca:logout"), html)
+        self.assertIn('data-logout-dialog', html)
+
+    def test_administrator_sidebar_label_can_wrap_inside_navigation_item(self):
+        response = self.client.get(reverse("osca:staff"))
+        self.assertContains(
+            response,
+            '<span class="nav-label">Administrator Accounts</span>',
+            html=True,
+        )
 
     def test_legacy_admin_remains_restricted_recovery_access(self):
         self.assertEqual(self.client.get(reverse("admin:index")).status_code, 200)

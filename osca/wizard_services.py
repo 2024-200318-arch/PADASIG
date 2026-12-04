@@ -5,7 +5,8 @@ from uuid import uuid4
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from benefits.models import Benefit
 from django.utils import timezone
 from announcements.forms import store_validation_report
 from announcements.models import Announcement, AnnouncementAuditLog, AnnouncementRequirementImage
@@ -32,6 +33,40 @@ def require_permission(user, codename):
 
 def creation_token(user):
     return signing.dumps({'actor': user.pk, 'key': uuid4().hex}, salt='osca-create')
+
+
+def _normalize_benefit_name(value):
+    return re.sub(r'\s+', ' ', value or '').strip()
+
+
+def _resolve_new_benefit(data, actor):
+    """Resolve an explicitly selected Add option without trusting the browser."""
+    name = _normalize_benefit_name(data.get('benefit_new_name', ''))
+    if not name:
+        return
+    if not actor.has_perm('benefits.add_benefit'):
+        raise PermissionDenied
+    if len(name) > Benefit._meta.get_field('name').max_length:
+        raise DraftInvalid({'benefit': ['Benefit program names may contain at most 150 characters.']})
+    key = name.casefold()
+    existing = next(
+        (benefit for benefit in Benefit.objects.select_for_update().all()
+         if _normalize_benefit_name(benefit.name).casefold() == key),
+        None,
+    )
+    if existing is None:
+        try:
+            with transaction.atomic():
+                existing = Benefit.objects.create(name=name)
+        except IntegrityError:
+            existing = next(
+                (benefit for benefit in Benefit.objects.select_for_update().all()
+                 if _normalize_benefit_name(benefit.name).casefold() == key),
+                None,
+            )
+            if existing is None:
+                raise
+    data['benefit'] = str(existing.pk)
 
 
 def requirement_rows(post):
@@ -154,6 +189,7 @@ def save_draft(request, post_id=None):
                     raise DraftConflict(f'This draft was already saved. Resume it from Announcements (record {existing.announcement_id}).')
                 post = Announcement(created_by=actor, publish_date=timezone.localdate())
             data = request.POST.copy()
+            _resolve_new_benefit(data, actor)
             if not data.get('publish_date') and not post_id and data.get('action') == 'save':
                 data['publish_date'] = timezone.localdate().isoformat()
             action, current_step = data.get('action'), data.get('step')

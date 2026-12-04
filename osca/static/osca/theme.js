@@ -36,6 +36,7 @@
     const next = theme === 'dark' ? 'dark' : 'light';
     root.dataset.oscaTheme = next;
     root.style.colorScheme = next;
+    root.style.backgroundColor = next === 'dark' ? '#07111f' : '#f6fafd';
     syncThemeLogos(next);
     if (persist) storePreference(next);
     document.querySelectorAll('[data-theme-toggle]').forEach((button) => {

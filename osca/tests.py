@@ -2,9 +2,11 @@ from accounts.administration import ensure_administrator
 from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
+from django.contrib.staticfiles import finders
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from pathlib import Path
 from accounts.models import Senior
 from announcements.models import Announcement, AnnouncementRead, InclusionRecord
 from announcements.roles import ensure_osca_groups
@@ -44,6 +46,42 @@ class OSCAFoundationTests(TestCase):
                 response = client.post(self.login_url, {"username": user.username, "password": "TestSecret123!"})
                 self.assertRedirects(response, self.dashboard_url)
                 self.assertEqual(client.session["_auth_user_id"], str(user.pk))
+
+    def test_successful_login_loader_is_consumed_by_first_admin_page_only(self):
+        response = self.client.post(
+            self.login_url,
+            {"username": self.publisher.username, "password": "TestSecret123!"},
+        )
+        self.assertRedirects(response, self.dashboard_url, fetch_redirect_response=False)
+        self.assertTrue(self.client.session["osca_login_loading_pending"])
+
+        first_page = self.client.get(self.dashboard_url)
+        self.assertContains(first_page, 'data-admin-login-loader')
+        self.assertContains(first_page, 'aria-label="Opening the PADASIG OSCA Admin Portal"')
+        self.assertNotIn("osca_login_loading_pending", self.client.session)
+
+        self.assertNotContains(self.client.get(self.dashboard_url), 'data-admin-login-loader')
+        self.assertNotContains(self.client.get(reverse("osca:staff")), 'data-admin-login-loader')
+
+    def test_failed_login_never_schedules_admin_loader(self):
+        response = self.client.post(
+            self.login_url,
+            {"username": self.publisher.username, "password": "wrong"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("osca_login_loading_pending", self.client.session)
+        self.assertNotContains(response, 'data-admin-login-loader')
+
+    def test_login_loader_waits_for_fill_hold_and_destination_readiness(self):
+        script = Path(finders.find("osca/portal.js")).read_text(encoding="utf-8")
+        styles = Path(finders.find("osca/portal.css")).read_text(encoding="utf-8")
+
+        self.assertIn("!destinationReady || !holdComplete", script)
+        self.assertIn("logoFill.addEventListener('animationend'", script)
+        self.assertIn("}, 150);", script)
+        self.assertNotIn("setTimeout(dismiss, 2000)", script)
+        self.assertIn("animation:admin-logo-fill 1000ms linear both", styles)
+        self.assertIn("transition:opacity 200ms", styles)
 
     def test_wrong_credentials_and_unapproved_staff_are_denied(self):
         unassigned = self.staff("unassigned")
@@ -88,6 +126,19 @@ class OSCAFoundationTests(TestCase):
         self.assertEqual(self.client.post(self.dashboard_url).status_code, 405)
         self.assertRedirects(self.client.post(reverse("osca:logout")), self.login_url)
         self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_shared_sidebar_logout_requires_modal_confirmation(self):
+        self.client.force_login(self.publisher)
+        response = self.client.get(self.dashboard_url)
+        self.assertContains(response, 'id="sidebar-logout-form"')
+        self.assertContains(response, 'type="button" data-logout-open')
+        self.assertContains(response, 'id="logout-confirmation"')
+        self.assertContains(response, 'data-logout-cancel')
+        self.assertContains(
+            response,
+            'type="submit" form="sidebar-logout-form">Log out</button>',
+        )
+        self.assertContains(response, 'Are you sure you want to log out of the PADASIG admin portal?')
 
     def test_login_throttle_blocks_correct_password_after_repeated_failures(self):
         for _ in range(5):
@@ -263,7 +314,8 @@ class OSCAFoundationTests(TestCase):
         self.assertNotContains(response, 'name="senior_id"')
         self.assertContains(response, 'class="staff-auth-card"')
         self.assertContains(response, 'data-theme-toggle')
-        self.assertContains(response, 'data-language-option="fil"')
+        self.assertNotContains(response, 'data-language-trigger')
+        self.assertNotContains(response, 'data-language-option="fil"')
         self.assertContains(response, 'osca/login.css')
         self.assertContains(response, 'osca/login.js')
         self.assertNotContains(response, 'value="PADASIG"')
@@ -271,3 +323,14 @@ class OSCAFoundationTests(TestCase):
         self.assertNotContains(response, 'riverfront.png')
         response = self.client.get(reverse("accounts:login"))
         self.assertContains(response, 'name="senior_id"')
+
+    def test_announcement_list_keeps_labeled_card_fields_and_named_actions(self):
+        post = self.post("A long announcement title that must wrap without hiding its row actions")
+        self.client.force_login(self.publisher)
+        response = self.client.get(self.dashboard_url)
+        self.assertContains(response, 'class="dashboard-table-region"')
+        self.assertNotContains(response, 'scroll horizontally on small screens')
+        self.assertContains(response, 'data-label="Date"')
+        self.assertContains(response, 'data-label="Beneficiaries"')
+        self.assertContains(response, 'data-label="Status"')
+        self.assertContains(response, f'aria-label="Actions for {post.title}"')

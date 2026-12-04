@@ -16,8 +16,10 @@
 {% block card_header %}<div class="senior-auth-logo-wrap"><span class="senior-auth-logo" role="img" aria-label="PADASIG" style="--senior-logo-light: url('{% static 'osca/images/padasig-logo-light.png' %}'); --senior-logo-dark: url('{% static 'osca/images/padasig-logo-dark.png' %}');"></span></div>{% endblock %}
 {% block content %}{% block auth_content %}{% endblock %}{% endblock %}
 {% block footer %}
+{% block auth_footer_content %}
 <footer class="senior-auth-footer"><button type="button" class="senior-auth-privacy-link" id="open-privacy">{% trans 'Data Privacy Notice' %}</button></footer>
 <dialog id="login-privacy" class="senior-auth-dialog" aria-labelledby="privacy-title"><h2 id="privacy-title">{% trans 'Data Privacy Notice' %}</h2><p>{% trans 'PADASIG aims to comply with the Data Privacy Act of 2012 (RA 10173).' %}</p><p>{% label 'Para sa mga tanong tungkol sa batayang legal, mga safeguard, retention period, o opisyal na privacy contact, makipag-ugnayan sa OSCA.' 'For questions about the legal basis, safeguards, retention period, or official privacy contact, please contact OSCA.' %}</p><form method="dialog"><button class="senior-auth-dialog-close" type="submit">{% trans 'Close' %}</button></form></dialog>
+{% endblock %}
 {% block compatibility_hooks %}{% endblock %}
 <script>
 (() => {

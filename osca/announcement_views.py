@@ -72,6 +72,7 @@ class WizardView(AnnouncementView):
             'step_states': workflow_step_states(post),
         }
         return render(request, 'osca/wizard.html', {'form': DraftForm(instance=post), 'announcement': post, 'initial': initial,
+            'can_add_benefit': request.user.has_perm('benefits.add_benefit'),
             'steps': [(1,'Announcement'),(2,'Payout Details'),(3,'Requirements'),(4,'Beneficiaries List'),(5,'SMS Batch'),(6,'Validation')]})
 
 
@@ -96,7 +97,8 @@ class SaveDraftView(AnnouncementView):
                     'publish_url': reverse('osca:announcement_publish', args=[post.pk]),
                     'publish_date': post.publish_date.isoformat(),
                     'sms': sms_response(post),
-                    'step_states': workflow_step_states(post)}
+                    'step_states': workflow_step_states(post),
+                    'benefit': {'id': post.benefit_id, 'name': post.benefit.name} if post.benefit_id else None}
         if request.POST.get('action') == 'validate':
             context = review_context(request, post)
             AnnouncementAuditLog.objects.create(announcement=post, actor=request.user, action='previewed', revision_number=post.revision_number, metadata={'valid': context['valid'], 'beneficiary_count': context['summary']['beneficiary_count']})

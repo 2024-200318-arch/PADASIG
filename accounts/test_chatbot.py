@@ -125,6 +125,69 @@ class ChatbotEndpointTests(TestCase):
         cleared = self.ask(action="clear").json()
         self.assertEqual(cleared["response_type"], "welcome")
         self.assertNotIn("chatbot_announcement_id", self.client.session)
+        self.assertNotIn("chatbot_history", self.client.session)
+
+    def test_history_open_state_and_mascot_persist_for_one_login_session(self):
+        self.post()
+        first_state = self.ask(action="state").json()
+        self.assertTrue(first_state["play_mascot_animation"])
+        self.assertEqual(first_state["history"], [])
+        self.assertFalse(first_state["is_open"])
+
+        self.assertEqual(self.ask(action="set_open", is_open=True).status_code, 200)
+        self.ask(message="What are the latest benefits?")
+        restored = self.ask(action="state").json()
+        self.assertFalse(restored["play_mascot_animation"])
+        self.assertTrue(restored["is_open"])
+        self.assertEqual([entry["role"] for entry in restored["history"]], ["user", "assistant"])
+        self.assertEqual(restored["history"][0]["text"], "What are the latest benefits?")
+        self.assertEqual(restored["history"][1]["response"]["cards"][0]["type"], "announcement")
+
+    def test_history_is_capped_to_fifty_messages(self):
+        for number in range(26):
+            self.ask(message=f"Help {number}")
+        history = self.ask(action="state").json()["history"]
+        self.assertEqual(len(history), 50)
+        self.assertEqual(history[0]["role"], "user")
+        self.assertNotIn("Help 0", json.dumps(history))
+        self.assertIn("Help 25", json.dumps(history))
+
+    def test_cancelled_navigation_restores_retryable_user_message(self):
+        request_id = "navigation-request-1234"
+        cancelled = self.ask(
+            action="cancel",
+            request_id=request_id,
+            payload={"message": "What documents should I bring?"},
+            user_label="What documents should I bring?",
+        )
+        self.assertEqual(cancelled.status_code, 200)
+        history = self.ask(action="state").json()["history"]
+        self.assertEqual(history[-1]["status"], "interrupted")
+        self.assertEqual(history[-1]["payload"], {"message": "What documents should I bring?"})
+
+    def test_duplicate_request_id_does_not_duplicate_history(self):
+        request_id = "duplicate-request-1234"
+        first = self.ask(message="Help", request_id=request_id, user_label="Help")
+        second = self.ask(message="Help", request_id=request_id, user_label="Help")
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(len(self.ask(action="state").json()["history"]), 2)
+
+    def test_logout_and_account_change_clear_session_conversation(self):
+        self.ask(message="Help")
+        self.ask(action="set_open", is_open=True)
+        self.client.post("/logout/")
+        self.assertNotIn("chatbot_history", self.client.session)
+        self.assertNotIn("chatbot_mascot_welcomed", self.client.session)
+
+        self.client.force_login(self.other_user)
+        session = self.client.session
+        session["senior_activity"] = timezone.now().timestamp()
+        session.save()
+        state = self.ask(action="state").json()
+        self.assertEqual(state["history"], [])
+        self.assertFalse(state["is_open"])
+        self.assertTrue(state["play_mascot_animation"])
 
     def test_requirements_and_payout_are_structured_from_database(self):
         self.post()

@@ -127,6 +127,20 @@
   background: var(--chat-user);
   color: #fff;
 }
+.chatbox-interrupted-note { margin-top: 8px !important; color: #e7efff; font-size: .86em; }
+.chatbox-retry-button {
+  min-height: 40px;
+  margin-top: 9px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 255, 255, .72);
+  border-radius: 11px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.chatbox-retry-button:hover { background: rgba(255, 255, 255, .12); }
 .chatbox-bubble strong { display: block; margin-bottom: 6px; }
 .chatbox-bubble p + p { margin-top: 8px; }
 
@@ -276,6 +290,8 @@
 
 @keyframes chatbox-open { from { opacity: 0; transform: translateY(8px) scale(.985); } }
 @keyframes chatbox-dot { from { opacity: .35; transform: translateY(1px); } to { opacity: 1; transform: translateY(-2px); } }
+@keyframes chatbox-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.chatbox-launcher.is-session-welcome { animation: chatbox-float 1.25s cubic-bezier(.16, 1, .3, 1) 2; }
 
 @media (max-width: 767px) {
   .portal-page .padasig-chatbox { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(101px + env(safe-area-inset-bottom, 0px)); }
@@ -296,4 +312,5 @@
   .chatbox-panel { animation: none; }
   .chatbox-launcher img, .chatbox-quick-questions button { transition: none; }
   .chatbox-typing-dots i { animation: none; }
+  .chatbox-launcher.is-session-welcome { animation: none; }
 }

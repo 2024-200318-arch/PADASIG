@@ -15,4 +15,7 @@ class OSCAMemberRequiredMixin(AccessMixin):
             return self.handle_no_permission()
         if not can_access_portal(request.user):
             raise PermissionDenied("An authorized OSCA staff account is required.")
+        request.osca_login_loading = request.session.pop(
+            "osca_login_loading_pending", False
+        )
         return super().dispatch(request, *args, **kwargs)

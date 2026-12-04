@@ -251,7 +251,7 @@
 }
 .senior-auth-primary:hover { filter: brightness(.94); }
 .senior-auth-primary:active { transform: translateY(1px); }
-.senior-auth-primary:disabled { cursor: wait; opacity: .72; box-shadow: none; }
+.senior-auth-primary:disabled { cursor: not-allowed; opacity: .5; box-shadow: none; filter: saturate(.55); }
 .senior-auth-page .login-spinner { width: 20px; height: 20px; border: 2px solid rgba(255, 255, 255, .42); border-top-color: #fff; border-radius: 50%; animation: senior-auth-spin .7s linear infinite; }
 .senior-auth-forgot {
   min-height: 44px;
@@ -286,6 +286,65 @@
 .senior-auth-secondary:hover { background: var(--tint); }
 .senior-auth-secondary svg { width: 20px; height: 20px; }
 
+/* First-login tasks share the authentication shell while keeping their own readable measure. */
+.senior-password-page,
+.senior-privacy-page { overflow-x: hidden; overflow-y: auto; }
+.senior-password-page .auth-layout,
+.senior-privacy-page .auth-layout { min-height: 100vh; min-height: 100dvh; align-items: flex-start; padding-top: 96px; padding-bottom: 48px; }
+.senior-password-page .auth-card,
+.senior-privacy-page .auth-card { padding: 36px 40px 32px; border-radius: 16px; box-shadow: 0 20px 54px rgba(27, 79, 122, .16); }
+:root[data-senior-theme="dark"] .senior-password-page .auth-card,
+:root[data-senior-theme="dark"] .senior-privacy-page .auth-card { box-shadow: 0 20px 54px rgba(0, 0, 0, .44); }
+.senior-password-page .auth-card { width: min(680px, calc(100vw - 32px)); }
+.senior-privacy-page .auth-card { width: min(760px, calc(100vw - 32px)); }
+.senior-password-page .senior-auth-logo-wrap,
+.senior-privacy-page .senior-auth-logo-wrap { margin-bottom: 22px; }
+.senior-onboarding-heading { margin-top: 30px; }
+.senior-onboarding-heading h1,
+.senior-privacy-heading h1 { font-size: clamp(30px, 4.5vw, 38px); }
+.senior-onboarding-heading p,
+.senior-privacy-heading p { font-size: 18px; }
+
+.senior-password-page .onboarding-stepper { margin: 0; }
+.senior-password-page .onboarding-stepper ol { gap: 14px; }
+.senior-password-page .onboarding-stepper li { min-width: 0; }
+.senior-password-page .onboarding-stepper li::after { top: 18px; left: calc(50% + 24px); width: calc(100% - 48px); }
+.senior-password-page .step-marker { width: 38px; height: 38px; font-size: 17px; }
+.senior-password-page .onboarding-stepper strong { margin-top: 9px; color: var(--text); font-size: 15px; line-height: 1.25; }
+.senior-password-page .onboarding-stepper small { margin-top: 3px; color: var(--text-3); font-size: 13px; }
+.senior-password-page .onboarding-stepper .is-current strong { color: var(--link); }
+.senior-password-page .senior-auth-form { margin-top: 28px; }
+.senior-password-page .senior-auth-field label { font-size: 18px; }
+.senior-password-page .senior-auth-field input { height: 56px; font-size: 18px; }
+.senior-password-rules { margin: -2px 0 2px; color: var(--text-2); font-size: 18px; line-height: 1.55; }
+.senior-onboarding-error { margin: 24px 0 0; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--error) 45%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--error) 8%, var(--card)); color: var(--text); }
+.senior-onboarding-error strong { color: var(--error); font-size: 17px; }
+.senior-onboarding-error p { margin: 5px 0 0; color: var(--text-2); }
+.senior-onboarding-error .errorlist { margin: 8px 0 0; padding-left: 22px; color: var(--error); }
+
+.senior-privacy-notice { margin: 28px 0 24px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); border-radius: 12px; background: var(--tint); color: var(--text); font-size: 18px; font-weight: 600; line-height: 1.5; }
+.senior-privacy-copy { color: var(--text-2); font-size: 18px; line-height: 1.58; }
+.senior-privacy-copy h2 { margin: 24px 0 4px; color: var(--text); font-size: 20px; font-weight: 700; line-height: 1.35; }
+.senior-privacy-copy h2:first-child { margin-top: 0; }
+.senior-privacy-copy p { max-width: 70ch; margin: 0; }
+.senior-privacy-scope { margin-top: 26px !important; padding-top: 20px; border-top: 1px solid var(--card-border); }
+.senior-privacy-form { margin-top: 22px; }
+.senior-privacy-error { margin: 0 0 10px; font-size: 16px; }
+.senior-privacy-agreement { min-height: 58px; padding: 11px 14px; display: flex; align-items: center; gap: 13px; border: 1px solid var(--input-border); border-radius: 12px; background: var(--input-bg); color: var(--text); font-size: 18px; font-weight: 600; line-height: 1.4; cursor: pointer; }
+.senior-privacy-agreement:hover { border-color: var(--accent); background: var(--tint); }
+.senior-privacy-agreement:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+.senior-privacy-agreement input { width: 24px; height: 24px; flex: 0 0 auto; margin: 0; accent-color: var(--primary); cursor: pointer; }
+.senior-privacy-agreement input:focus-visible { outline: none; }
+.senior-privacy-form .senior-auth-primary { margin-top: 20px; }
+.senior-password-page .logout-form,
+.senior-privacy-page .logout-form { margin: 18px 0 0; display: flex; justify-content: center; }
+.senior-password-page .logout-form .text-button,
+.senior-privacy-page .logout-form .text-button { min-height: 48px; padding: 8px 14px; display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--link); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.senior-password-page .logout-form .text-button:hover,
+.senior-privacy-page .logout-form .text-button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.senior-password-page .logout-form svg,
+.senior-privacy-page .logout-form svg { width: 20px; height: 20px; }
+
 .senior-auth-footer { position: fixed; z-index: 4; left: 50%; bottom: 16px; transform: translateX(-50%); }
 .senior-auth-privacy-link { min-height: 44px; padding: 8px 12px; border: 0; background: transparent; color: var(--text-3); font: inherit; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; white-space: nowrap; }
 .senior-auth-privacy-link:hover { color: var(--text-2); }
@@ -317,6 +376,19 @@
   .senior-auth-page .auth-card { width: calc(100vw - 16px); padding: 28px 22px; }
   .senior-auth-heading h1 { font-size: 28px; }
   .senior-auth-footer { position: relative; left: auto; bottom: auto; transform: none; display: flex; justify-content: center; padding: 0 8px 18px; }
+  .senior-password-page .auth-layout,
+  .senior-privacy-page .auth-layout { padding: 76px 8px 24px; }
+  .senior-password-page .auth-card,
+  .senior-privacy-page .auth-card { padding: 28px 22px 24px; }
+  .senior-password-page .onboarding-stepper ol { gap: 6px; }
+  .senior-password-page .onboarding-stepper li::after { left: calc(50% + 20px); width: calc(100% - 40px); }
+  .senior-password-page .onboarding-stepper strong { font-size: 13px; overflow-wrap: anywhere; }
+  .senior-password-page .onboarding-stepper small { font-size: 12px; }
+  .senior-password-page .step-marker { width: 34px; height: 34px; }
+  .senior-onboarding-heading { margin-top: 24px; }
+  .senior-privacy-copy,
+  .senior-password-rules,
+  .senior-privacy-agreement { font-size: 18px; }
 }
 
 @media (max-height: 820px) and (min-width: 641px) {

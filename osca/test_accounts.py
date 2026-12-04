@@ -283,6 +283,8 @@ class AccountManagementTests(TestCase):
         self.assertContains(staff_page,'aria-disabled="true"')
         self.assertContains(staff_page,'data-staff-actions-trigger')
         self.assertContains(staff_page,'aria-expanded="false"')
+        self.assertContains(staff_page,f'aria-label="Actions for {self.admin.username}"')
+        self.assertNotContains(staff_page,'<span>Actions</span>',html=True)
         self.assertContains(staff_page,'staff-add-button')
         self.assertEqual(self.client.get(reverse('osca:account_delete',args=['senior',self.senior.pk])).status_code,405)
 
