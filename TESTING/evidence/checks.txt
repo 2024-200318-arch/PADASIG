@@ -1,0 +1,123 @@
+2026-12-05T05:36:47Z
+f30b7acc21f392bb74460ca9030c25dc5b05bf09
+Python 3.12.14
+5.2.18
+Chromium 156.0.8078.79 built on Debian GNU/Linux 13 (trixie)
+postgres (PostgreSQL) 17.12 (Debian 17.12-1.pgdg13+1)
+Coverage.py, version 7.18.0 with C extension
+Full documentation is at https://coverage.readthedocs.io/en/7.18.0
+pip-audit 2.10.1
+Version 1.65.3
+$ python manage.py check
+System check identified no issues (0 silenced).
+Exit: 0
+$ python manage.py check --deploy
+System check identified some issues:
+
+WARNINGS:
+?: (security.W004) You have not set a value for the SECURE_HSTS_SECONDS setting. If your entire site is served only over SSL, you may want to consider setting a value and enabling HTTP Strict Transport Security. Be sure to read the documentation first; enabling HSTS carelessly can cause serious, irreversible problems.
+?: (security.W008) Your SECURE_SSL_REDIRECT setting is not set to True. Unless your site should be available over both SSL and non-SSL connections, you may want to either set this setting True or configure a load balancer or reverse-proxy server to redirect all connections to HTTPS.
+
+System check identified 2 issues (0 silenced).
+Exit: 0
+$ python manage.py makemigrations --check --dry-run
+No changes detected
+Exit: 0
+$ python manage.py migrate --noinput
+Operations to perform:
+  Apply all migrations: accounts, admin, announcements, auth, benefits, contenttypes, sessions
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying accounts.0001_initial... OK
+  Applying accounts.0002_loginthrottle... OK
+  Applying accounts.0003_continuous_text_size... OK
+  Applying accounts.0004_senior_onboarding_completed_at_and_more... OK
+  Applying accounts.0005_alter_senior_preferred_language... OK
+  Applying accounts.0006_administrator_account_workflows... OK
+  Applying accounts.0007_consolidate_administrators... OK
+  Applying accounts.0008_account_deletion_history... OK
+  Applying accounts.0009_remove_anonymized_ordinary_activity... OK
+  Applying accounts.0010_bulkseniorimport_seniorinvitation... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying benefits.0001_initial... OK
+  Applying announcements.0001_initial... OK
+  Applying announcements.0002_record_guards... OK
+  Applying announcements.0003_announcement_portal_fields... OK
+  Applying announcements.0004_list_derived_inclusion... OK
+  Applying announcements.0005_requirement_reference_images... OK
+  Applying announcements.0006_alter_announcement_options_announcement_archived_at_and_more... OK
+  Applying announcements.0007_osca_administrative_roles... OK
+  Applying announcements.0008_announcement_removal... OK
+  Applying announcements.0009_grant_remove_announcement... OK
+  Applying announcements.0010_sms_simulation_batch... OK
+  Applying announcements.0011_textbee_sms_outbox... OK
+  Applying announcements.0012_account_deletion_history... OK
+  Applying benefits.0002_benefit_name_ci_trim_unique... OK
+  Applying sessions.0001_initial... OK
+Exit: 0
+$ python manage.py showmigrations
+accounts
+ [X] 0001_initial
+ [X] 0002_loginthrottle
+ [X] 0003_continuous_text_size
+ [X] 0004_senior_onboarding_completed_at_and_more
+ [X] 0005_alter_senior_preferred_language
+ [X] 0006_administrator_account_workflows
+ [X] 0007_consolidate_administrators
+ [X] 0008_account_deletion_history
+ [X] 0009_remove_anonymized_ordinary_activity
+ [X] 0010_bulkseniorimport_seniorinvitation
+admin
+ [X] 0001_initial
+ [X] 0002_logentry_remove_auto_add
+ [X] 0003_logentry_add_action_flag_choices
+announcements
+ [X] 0001_initial
+ [X] 0002_record_guards
+ [X] 0003_announcement_portal_fields
+ [X] 0004_list_derived_inclusion
+ [X] 0005_requirement_reference_images
+ [X] 0006_alter_announcement_options_announcement_archived_at_and_more
+ [X] 0007_osca_administrative_roles
+ [X] 0008_announcement_removal
+ [X] 0009_grant_remove_announcement
+ [X] 0010_sms_simulation_batch
+ [X] 0011_textbee_sms_outbox
+ [X] 0012_account_deletion_history
+auth
+ [X] 0001_initial
+ [X] 0002_alter_permission_name_max_length
+ [X] 0003_alter_user_email_max_length
+ [X] 0004_alter_user_username_opts
+ [X] 0005_alter_user_last_login_null
+ [X] 0006_require_contenttypes_0002
+ [X] 0007_alter_validators_add_error_messages
+ [X] 0008_alter_user_username_max_length
+ [X] 0009_alter_user_last_name_max_length
+ [X] 0010_alter_group_name_max_length
+ [X] 0011_update_proxy_permissions
+ [X] 0012_alter_user_first_name_max_length
+benefits
+ [X] 0001_initial
+ [X] 0002_benefit_name_ci_trim_unique
+contenttypes
+ [X] 0001_initial
+ [X] 0002_remove_content_type_name
+sessions
+ [X] 0001_initial
+Exit: 0

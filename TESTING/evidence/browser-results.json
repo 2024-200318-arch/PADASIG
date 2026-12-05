@@ -1,0 +1,128 @@
+[
+  {
+    "name": "empty-login",
+    "expected": "The login form loads empty",
+    "status": "Pass",
+    "actual": "HTTP 200, elapsed 1456.4 ms, response start 120.5 ms"
+  },
+  {
+    "name": "login-error",
+    "expected": "An invalid password displays a login error",
+    "status": "Fail",
+    "actual": ""
+  },
+  {
+    "name": "first-login",
+    "expected": "Password change, onboarding and privacy acknowledgment reach the dashboard",
+    "status": "Pass",
+    "actual": "Observed the expected result."
+  },
+  {
+    "name": "dashboard",
+    "expected": "/portal/ renders the requested page",
+    "status": "Pass",
+    "actual": "HTTP 200, elapsed 663.9 ms, response start 70.7 ms"
+  },
+  {
+    "name": "announcements",
+    "expected": "/portal/announcements/ renders the requested page",
+    "status": "Pass",
+    "actual": "HTTP 200, elapsed 699.9 ms, response start 82.2 ms"
+  },
+  {
+    "name": "documents",
+    "expected": "/portal/documents/ renders the requested page",
+    "status": "Pass",
+    "actual": "HTTP 200, elapsed 338.3 ms, response start 78.9 ms"
+  },
+  {
+    "name": "profile",
+    "expected": "/portal/profile/ renders the requested page",
+    "status": "Pass",
+    "actual": "HTTP 200, elapsed 366.6 ms, response start 65.9 ms"
+  },
+  {
+    "name": "latest-and-all",
+    "expected": "Latest shows one card and Show all shows multiple",
+    "status": "Pass",
+    "actual": "Observed the expected result."
+  },
+  {
+    "name": "announcement-modal",
+    "expected": "Opening a card and reloading its direct URL both show the modal",
+    "status": "Pass",
+    "actual": "Observed the expected result."
+  },
+  {
+    "name": "announcement-search",
+    "expected": "Unmatched search shows the empty state",
+    "status": "Pass",
+    "actual": "Observed the expected result."
+  },
+  {
+    "name": "settings-dialog",
+    "expected": "Settings opens and Escape closes it",
+    "status": "Pass",
+    "actual": "Observed the expected result."
+  },
+  {
+    "name": "layout-375",
+    "expected": "No document-level horizontal overflow",
+    "status": "Pass",
+    "actual": "Document width 375 px at viewport 375 px."
+  },
+  {
+    "name": "layout-768",
+    "expected": "No document-level horizontal overflow",
+    "status": "Pass",
+    "actual": "Document width 768 px at viewport 768 px."
+  },
+  {
+    "name": "layout-1280",
+    "expected": "No document-level horizontal overflow",
+    "status": "Pass",
+    "actual": "Document width 1280 px at viewport 1280 px."
+  },
+  {
+    "name": "five-mobile-tabs",
+    "expected": "Five mobile navigation links are visible at 375 px",
+    "status": "Fail",
+    "actual": "Observed 4 visible mobile navigation links. Expected 5."
+  },
+  {
+    "name": "included",
+    "expected": "The seeded beneficiary sees Included",
+    "status": "Pass",
+    "actual": "Observed the expected result."
+  },
+  {
+    "name": "not-included",
+    "expected": "A different senior sees Not included",
+    "status": "Pass",
+    "actual": "Observed the expected result."
+  },
+  {
+    "name": "access-denied",
+    "expected": "A senior entering OSCA receives HTTP 403",
+    "status": "Pass",
+    "actual": "Observed the expected result."
+  },
+  {
+    "name": "staff-login",
+    "expected": "An Administrator reaches the OSCA workspace",
+    "status": "Pass",
+    "actual": "Observed the expected result."
+  },
+  {
+    "name": "wizard-steps",
+    "expected": "Each wizard section is reachable in order in simulation mode",
+    "status": "Pass",
+    "actual": "Observed the expected result."
+  },
+  {
+    "name": "account-management",
+    "expected": "Senior account list loads",
+    "status": "Pass",
+    "actual": "HTTP 200, elapsed 237.0 ms, response start 45.7 ms"
+  }
+]

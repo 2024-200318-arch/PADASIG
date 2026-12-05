@@ -1,0 +1,26 @@
+[
+  {
+    "name": "login-error",
+    "expected": "An invalid password displays a login error",
+    "status": "Pass",
+    "actual": "Observed the expected result."
+  },
+  {
+    "name": "settings-variants",
+    "expected": "Text limits, dark theme and Filipino language apply",
+    "status": "Pass",
+    "actual": "Observed the expected result."
+  },
+  {
+    "name": "logout-back",
+    "expected": "Browser Back does not restore authenticated portal access",
+    "status": "Pass",
+    "actual": "Observed the expected result."
+  },
+  {
+    "name": "csv-validation",
+    "expected": "Missing registration headers produce validation feedback",
+    "status": "Pass",
+    "actual": "Observed the expected result."
+  }
+]

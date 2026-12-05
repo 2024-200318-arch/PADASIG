@@ -1,0 +1,30 @@
+{
+  "published_posts": 6,
+  "senior_accounts": 2,
+  "requests": [
+    {
+      "path": "/portal/",
+      "status": 200,
+      "queries": 10,
+      "elapsed_ms": 251.54
+    },
+    {
+      "path": "/portal/announcements/",
+      "status": 200,
+      "queries": 10,
+      "elapsed_ms": 33.9
+    },
+    {
+      "path": "/portal/documents/",
+      "status": 200,
+      "queries": 10,
+      "elapsed_ms": 41.61
+    },
+    {
+      "path": "/portal/profile/",
+      "status": 200,
+      "queries": 7,
+      "elapsed_ms": 22.01
+    }
+  ]
+}

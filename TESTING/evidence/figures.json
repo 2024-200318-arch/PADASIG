@@ -1,0 +1,170 @@
+[
+  {
+    "file": "fig-5-01-login-empty.png",
+    "name": "login-empty",
+    "actor": "Anonymous",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-02-first-password.png",
+    "name": "first-password",
+    "actor": "Fictional seeded senior",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-03-onboarding.png",
+    "name": "onboarding",
+    "actor": "Fictional seeded senior",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-04-privacy.png",
+    "name": "privacy",
+    "actor": "Fictional seeded senior",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-05-dashboard.png",
+    "name": "dashboard",
+    "actor": "Fictional seeded senior",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-06-announcements.png",
+    "name": "announcements",
+    "actor": "Fictional seeded senior",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-07-documents.png",
+    "name": "documents",
+    "actor": "Fictional seeded senior",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-08-profile.png",
+    "name": "profile",
+    "actor": "Fictional seeded senior",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-09-announcement-modal.png",
+    "name": "announcement-modal",
+    "actor": "Fictional seeded senior",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-10-settings.png",
+    "name": "settings",
+    "actor": "Fictional seeded senior",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-11-dashboard-375.png",
+    "name": "dashboard-375",
+    "actor": "Fictional seeded senior",
+    "width": 375
+  },
+  {
+    "file": "fig-5-12-dashboard-768.png",
+    "name": "dashboard-768",
+    "actor": "Fictional seeded senior",
+    "width": 768
+  },
+  {
+    "file": "fig-5-13-dashboard-1280.png",
+    "name": "dashboard-1280",
+    "actor": "Fictional seeded senior",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-14-included.png",
+    "name": "included",
+    "actor": "Fictional seeded senior",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-15-not-included.png",
+    "name": "not-included",
+    "actor": "Fictional nonbeneficiary",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-16-access-denied.png",
+    "name": "access-denied",
+    "actor": "Fictional nonbeneficiary",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-17-osca-dashboard.png",
+    "name": "osca-dashboard",
+    "actor": "Fictional administrator",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-18-wizard-1.png",
+    "name": "wizard-1",
+    "actor": "Fictional administrator",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-19-wizard-2.png",
+    "name": "wizard-2",
+    "actor": "Fictional administrator",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-20-wizard-3.png",
+    "name": "wizard-3",
+    "actor": "Fictional administrator",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-21-wizard-4.png",
+    "name": "wizard-4",
+    "actor": "Fictional administrator",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-22-sms-simulation.png",
+    "name": "sms-simulation",
+    "actor": "Fictional administrator",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-23-wizard-6.png",
+    "name": "wizard-6",
+    "actor": "Fictional administrator",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-24-account-management.png",
+    "name": "account-management",
+    "actor": "Fictional administrator",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-25-login-error.png",
+    "name": "login-error",
+    "actor": "Anonymous",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-26-smallest-text.png",
+    "name": "smallest-text",
+    "actor": "Fictional seeded senior",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-27-settings-largest-dark-filipino.png",
+    "name": "settings-largest-dark-filipino",
+    "actor": "Fictional seeded senior",
+    "width": 1280
+  },
+  {
+    "file": "fig-5-28-csv-validation.png",
+    "name": "csv-validation",
+    "actor": "Fictional administrator",
+    "width": 1280
+  }
+]
