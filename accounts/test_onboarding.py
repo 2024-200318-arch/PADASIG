@@ -85,6 +85,7 @@ class OnboardingTests(TestCase):
         picture = self.client.get("/portal/profile/photo/")
         self.assertEqual(picture.status_code, 200)
         self.assertEqual(picture["Content-Type"], "image/png")
+        self.assertTrue(b"".join(picture.streaming_content).startswith(b"\x89PNG\r\n\x1a\n"))
         self.client.post("/logout/")
         self.assertRedirects(self.client.get("/portal/profile/photo/"), "/login/")
 

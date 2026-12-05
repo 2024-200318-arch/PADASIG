@@ -1,0 +1,65 @@
+# PADASIG defect resolution and regression report
+
+- **Execution date:** December 5, 2026 (Asia/Manila)
+- **Original baseline:** `f30b7acc21f392bb74460ca9030c25dc5b05bf09`
+- **Version tested:** Uncommitted local working tree on `main`, based on the same commit
+
+## Scope and evidence
+
+The iteration used `PADASIG_Test_Results_Completed.xlsx` as its unchanged baseline. `05_TESTING_AND_EVALUATION.md` could not be located in the workspace, local Desktop, Documents, Downloads, or the repository's Git history. Its contents were unavailable. The repository handoff and existing tests supplied additional context. Mnemosyne was unavailable.
+
+Tests ran on Windows with Django 5.2.19 and Psycopg 3.3.9. Each Django run used its own temporary PostgreSQL database and private media directory. Browser checks used local headless Chrome and fictional records. External email, SMS, and Gemini stayed disabled, simulated, or mocked. The existing development database and `.env` were not changed. The Excel workbook records all 89 case outcomes and links them to the execution log. The full log records Django's per-method results.
+
+## Agile iteration comparison
+
+| Scope | Run | Passed | Failed | Error | Skipped | Blocked |
+|---|---|---:|---:|---:|---:|---:|
+| Tracker, 89 cases | Baseline | 70 | 7 | 10 | 0 | 2 |
+| Tracker, 89 cases | Regression | 85 | 2 | 0 | 0 | 2 |
+| Full Django suite | Baseline, 226 methods | 181 | 1 | 44 | 0 | 0 |
+| Full Django suite | Regression, 230 methods | 230 | 0 | 0 | 0 | 0 |
+| Focused Django suite | Regression, 114 methods | 114 | 0 | 0 | 0 | 0 |
+
+The baseline guided the priority order, with the setup-gate bypass fixed first. The increment adds four targeted regression methods and repairs test fixtures and teardown independently of application behavior. A second browser pass checked the mobile prompt after the first pass confirmed scroll restoration but exposed wheel-event timing. Tracker totals are separate from full-suite totals. The two live delivery cases remain Blocked and are outside the automated suite.
+
+## Defect investigation and resolution
+
+| Defect and classification | Baseline and root cause | Correction and files | Expected behavior and regression evidence | Status and remaining issues |
+|---|---|---|---|---|
+| **DEF-001 · High** · Application authorization | The Dashboard redirected during required setup, but a CSRF-valid Assistant request returned HTTP 200 with inclusion data. Middleware excluded the Assistant along with session status endpoints from setup enforcement. | Reused one setup-stage resolver in the senior views and middleware, with a JSON 403 for the Assistant when setup is incomplete. Files: `accounts/security.py`, `accounts/middleware.py`, `accounts/views.py`, `accounts/test_chatbot.py`. | Password change, profile setup, and consent each block both personalized replies and saved chat state. **TC-076** returned 403 at all three gates. The targeted test also confirmed valid own-account data after completion. | **Resolved.** Existing idle expiry and CSRF assertions passed. |
+| **DEF-002 · Medium** · Application retention dependency | An otherwise eligible bulk-registered senior could not be deleted. `SeniorInvitation.senior` uses `PROTECT`, and the deletion service has no approved rule for retained invitations. | No code change. Retained the transactional safeguard. | Approved deletion should handle invitation identity and state appropriately. **TC-077** reproduced HTTP 409. The account, invitation, and audit count were unchanged. | **Deferred.** Approve what happens to pending, processing, sent, and failed invitations, including email, delivery errors, and audit history. |
+| **DEF-003 · Medium** · Application retention dependency | An otherwise eligible import creator could not be deleted. `BulkSeniorImport.created_by` is a required protected reference. Review, retry, ownership, and audit behavior depend on it. | No code change. Retained the transactional safeguard. | Approved deletion should remove the identity and keep appropriate import history. **TC-078** reproduced HTTP 409. The import, creator, and audit count remained unchanged. | **Deferred.** Approve anonymization or ownership reassignment and the handling of validated drafts and historical import metadata. |
+| **DEF-004 · Medium** · Application validation | Equivalent Philippine mobile numbers in local and international forms were accepted as distinct. Validation compared compact input strings with different prefixes. | Reused canonical SMS normalization solely for duplicate matching in `osca/bulk_registration.py`. Added coverage in `osca/test_bulk_registration.py`. | Equivalent forms should invalidate the batch. **TC-079** returned HTTP 422 and two duplicate rows. No account was created. The automated test checked the affected CSV row and field. | **Resolved.** The existing accepted formats and storage behavior are preserved. The check applies within each import. |
+| **DEF-005 · Medium** · Application rate limiting | A second Django process accepted an account that had reached its quota in the first process. Counters lived in the process-local cache. | Used the existing PostgreSQL throttle table with separate hashed keys and row locks for the account and Gemini quotas. Quotas reset at the UTC hour and active windows are protected from the existing cleanup command. Disabled Gemini avoids quota writes. Files: `accounts/chatbot/rate_limit.py`, `accounts/chatbot/views.py`, `accounts/test_chatbot.py`. | **TC-083** returned 200 then 429 in worker A and 429 in worker B. Clear reduced history from two entries to zero. The automated test checked cache independence and hour rollover. | **Resolved for the recorded quota and clear behavior.** A production retention policy and shared caching for separate transient request deduplication and cancellation were outside this defect's verified scope. Run the existing expired-counter cleanup in environments with ongoing traffic. |
+| **DEF-006 · Medium** · Application input validation | List and object page values, NaN, and infinite scroll returned HTTP 500. Page membership assumed hashable values, and scroll storage converted unrestricted floats to integers. | Checked page type and allowed value, finite scroll numbers, and structured intent and retry input in `accounts/chatbot/views.py`. Added regressions in `accounts/test_chatbot.py`. | **TC-088** returned HTTP 400 for all five recorded invalid values. Automated coverage also preserved an existing valid scroll value after the invalid requests. | **Resolved.** Valid page and scroll operations passed. |
+| **DEF-007 · Medium** · Invalid test fixtures | Legacy setup fixtures had a payout date with missing times or venue and failed before the real assertions. | Supplied complete payout data for published fixtures, and removed the entire payout group for the unscheduled example. Files: `accounts/test_dashboard.py`, `announcements/tests.py`, `announcements/test_admin_workflow.py`. | **TC-013–015, TC-020, TC-022, TC-063–064** passed. The database tests still explicitly verified rejection of invalid amount, time, and bulk writes. | **Resolved as a test-fixture defect.** Announcement model rules and migrations were unchanged. |
+| **DEF-008 · Medium** · Windows test cleanup | File responses stayed open when temporary media cleanup ran and raised WinError 32. | Consumed the Django Test Client streaming iterators and checked attachment bytes in `accounts/test_announcements.py` and `accounts/test_onboarding.py`. | **TC-008, TC-018, TC-019** passed including Windows teardown. Access, content type, and scope assertions remain in place. | **Resolved.** No application file handling changes were required. |
+| **DEF-009 · Medium** · Django test-client lifecycle | The wizard test manually closed a raw file response inside a Django `TestCase` transaction, after which PostgreSQL queries saw a closed connection. This cascaded through later methods. | Consumed the wrapped stream in `osca/test_wizard.py`, using the Test Client's normal cleanup path and checking the full PNG bytes. | The original streaming test and subsequent database operations passed. All wizard methods passed together in **FOCUSED-PG** and **FULL-PG**. | **Resolved.** The workbook retains the baseline's separate isolated-retest history. |
+| **DEF-010 · Medium** · Preview test fixture | The preview lacked the expected registered-senior count because the fixture failed payout validation. The preview template already contained the count. | Added valid payout times to the fixture in `announcements/test_admin_workflow.py`. Preserved the original count and privacy assertions. | `test_preview_page_summarizes_publishable_record` passed in both automated runs. It verifies matched count, requirements, publish control, absence of fixture Senior IDs, and the preview audit entry. | **Resolved.** No preview template or production validation change. |
+| **DEF-011 · Low** · Platform-specific and outdated assertions | A Unix-style day format raised a Windows ValueError. The dashboard empty-state assertion expected outdated copy. | Used the local date's integer day and asserted the current label and empty markup, plus explicit absence of a selected benefit and announcement items. File: `accounts/test_dashboard.py`. | **TC-013 and TC-015** passed on Windows. The dashboard still excludes draft and future announcements and applies inclusion per account. | **Resolved.** |
+| **DEF-012 · Medium** · Browser interaction and state restoration | Mobile scrolling moved the document while the handler watched the desktop workspace. A wheel event could also arrive with its scroll offset already applied. Asynchronous session writes could leave the panel closed and scroll reset even when history restored. | Chose the scroller by the layout breakpoint and used the last observed offset. Kept panel, scroll, and completed prompt display preferences in per-tab storage scoped to the current login by a backend-derived value. Conversation content stays server-side. Files: `accounts/static/accounts/chatbox.js`, `accounts/chatbot/history.py`, `accounts/views.py`, `accounts/templates/accounts/base.html`, `accounts/templates/accounts/includes/chatbox.html`. | **TC-087** passed at 375 px. Scrolling 220 px showed the prompt. All three messages returned, the panel reopened at 110 px, and the completed prompt did not replay. Tests for history, scroll state, language switching, and reauthentication also passed. | **Resolved.** Review physical devices and fallback behavior with browser storage disabled. |
+
+## Local changes and Git review
+
+- **Application:** `accounts/chatbot/history.py`, `accounts/chatbot/rate_limit.py`, `accounts/chatbot/views.py`, `accounts/middleware.py`, `accounts/security.py`, `accounts/static/accounts/chatbox.js`, `accounts/templates/accounts/base.html`, `accounts/templates/accounts/includes/chatbox.html`, `accounts/views.py`, `osca/bulk_registration.py`.
+- **Tests:** `accounts/test_announcements.py`, `accounts/test_chatbot.py`, `accounts/test_dashboard.py`, `accounts/test_onboarding.py`, `announcements/test_admin_workflow.py`, `announcements/tests.py`, `osca/test_bulk_registration.py`, `osca/test_wizard.py`.
+- **New documentation:** `docs/PADASIG_Regression_Test_Results.xlsx`, `docs/DEFECT_RESOLUTION_REPORT.md`, `docs/REGRESSION_TEST_EXECUTION_LOG.txt`.
+
+The branch began clean. It now contains 18 unstaged tracked-file modifications and three untracked evidence files. There are no new migrations or dependencies. `git diff --check` passed. No staging, commits, pushes, merges, rebases, pull requests, or deployment actions were performed.
+
+**Recommended commit message:** `Fix PADASIG Assistant and bulk import regressions`
+
+## Manual verification checklist
+
+- [ ] Use a fictional senior at each required setup stage. Confirm the portal redirects and the Assistant becomes available only after consent.
+- [ ] At a 375 px viewport, scroll at least 20 px on the Dashboard. Open chat, send questions, scroll its history, navigate away, and return. Confirm the panel, messages, and scroll position restore and a completed prompt does not replay.
+- [ ] Use a second browser profile on the same test environment to confirm a separate senior sees only their own Assistant history and inclusion status.
+- [ ] Upload a fictional batch containing equivalent local and international forms of a mobile number. Confirm OSCA reports the duplicate and prevents account creation.
+- [ ] Open the Django Admin announcement preview using a fictional draft with a complete payout schedule. Confirm its registered count without exposing Senior IDs.
+- [ ] Review protected deletion outcomes for a bulk senior and an import creator on isolated data. Approve the intended retention rules before changing those safeguards.
+- [ ] Schedule separate live SMTP and TextBee verification once designated test destinations and explicit authorization are available.
+
+### Evidence files
+
+- [Regression workbook](PADASIG_Regression_Test_Results.xlsx)
+- [Execution log](REGRESSION_TEST_EXECUTION_LOG.txt)

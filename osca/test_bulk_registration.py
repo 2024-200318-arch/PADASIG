@@ -104,6 +104,22 @@ class BulkSeniorRegistrationTests(TestCase):
         self.assertFalse(Senior.objects.filter(senior_id__in=["01001", "01002"]).exists())
         self.assertFalse(SeniorInvitation.objects.exists())
 
+    def test_equivalent_local_and_international_mobile_numbers_are_duplicates(self):
+        first, second = self.valid_rows()
+        second = (*second[:-1], "+639171234567")
+        response = self.client.post(reverse("osca:senior_bulk"), {
+            "csv_file": self.csv_upload([first, second]),
+        })
+        self.assertEqual(response.status_code, 422)
+        batch = BulkSeniorImport.objects.get()
+        self.assertEqual(batch.status, BulkSeniorImport.Status.INVALID)
+        self.assertEqual(batch.duplicate_records, 2)
+        self.assertIn(
+            {"row": 3, "field": "mobile_number", "message": "Duplicates CSV row 2."},
+            batch.validation_errors,
+        )
+        self.assertFalse(Senior.objects.exists())
+
     def create_batch_accounts(self):
         batch = self.upload_valid_batch()
         self.client.post(reverse("osca:senior_bulk_create", args=[batch.pk]), {"confirm": "yes"})

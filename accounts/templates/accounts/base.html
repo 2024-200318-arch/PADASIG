@@ -12,7 +12,7 @@
   {% block extra_head %}{% endblock %}
   <link rel="stylesheet" href="{% static 'accounts/senior-theme.css' %}?v=20261202-announcement-cleanup">
   <script src="{% static 'accounts/portal.js' %}?v=20261202-navigation-stability-2" defer></script>
-  <script src="{% static 'accounts/chatbox.js' %}?v=20261205-scroll-prompt" defer></script>
+  <script src="{% static 'accounts/chatbox.js' %}?v=20261205-chat-restore" defer></script>
   <script src="{% static 'accounts/senior-theme.js' %}?v=20261201-theme-1" defer></script>
 </head>
 <body class="text-{{ text_size }}{% if request.session.chatbot_is_open %} chatbox-is-open{% endif %}{% block body_class %}{% endblock %}" style="--portal-font-size: {{ text_size }}%;" {% if senior %}data-session="true" data-idle="{{ idle_seconds }}"{% endif %}>

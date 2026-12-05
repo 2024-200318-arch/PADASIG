@@ -5,6 +5,7 @@ from django.shortcuts import redirect
 from django.utils import timezone
 
 from .chatbot.history import reset_chatbot_session
+from .security import senior_setup_destination
 
 
 class SeniorSessionMiddleware:
@@ -46,14 +47,14 @@ class SeniorSessionMiddleware:
                 return JsonResponse({"expired": True}, status=401)
             return redirect("/login/?expired=1")
         request.senior = senior
+        if name == "chatbot":
+            destination = senior_setup_destination(senior)
+            if destination != "accounts:portal":
+                return JsonResponse({"success": False, "setup_required": True}, status=403)
         if name not in public and not api:
-            if senior.must_change_password and name != "password":
-                return redirect("accounts:password")
-            if (not senior.must_change_password and senior.onboarding_completed_at is None
-                    and name not in {"onboarding", "profile_picture"}):
-                return redirect("accounts:onboarding")
-            if (not senior.must_change_password and senior.onboarding_completed_at is not None
-                    and senior.consent_accepted_at is None and name != "consent"):
-                return redirect("accounts:consent")
+            destination = senior_setup_destination(senior)
+            if destination != "accounts:portal" and match.view_name != destination:
+                if destination != "accounts:onboarding" or name != "profile_picture":
+                    return redirect(destination)
             request.session["senior_activity"] = now
         return None

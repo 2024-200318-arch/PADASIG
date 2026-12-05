@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import time, timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -33,6 +33,7 @@ class DashboardTests(TestCase):
         values = {
             "benefit": self.benefit, "title": title, "body": "Public body",
             "publish_date": self.today, "payout_date": self.today + timedelta(days=5),
+            "payout_start_time": time(9), "payout_end_time": time(12),
             "is_published": True, "created_by": self.staff,
             "required_documents": "ID\nAuthorization letter", "venue": "Demo Hall",
             "list_file": "beneficiary_lists/demo.csv",
@@ -51,7 +52,8 @@ class DashboardTests(TestCase):
         record = InclusionRecord.objects.create(senior=self.senior, announcement=post, updated_by=self.staff)
         response = self.client.get("/portal/")
         self.assertContains(response, "Kasama")
-        self.assertContains(response, f'Updated by OSCA on {timezone.localtime(record.updated_at).strftime("%B %-d, %Y")}')
+        updated = timezone.localtime(record.updated_at)
+        self.assertContains(response, f"Updated by OSCA on {updated:%B} {updated.day}, {updated:%Y}.")
         self.assertContains(response, "Demo Hall")
         self.assertNotContains(response, "beneficiary_pdfs")
 
@@ -77,7 +79,10 @@ class DashboardTests(TestCase):
         self.post("Private post", is_published=False)
         self.post("Future post", publish_date=self.today + timedelta(days=1))
         response = self.client.get("/portal/")
-        self.assertContains(response, "Wala pang benepisyong kasama kayo sa ngayon")
+        self.assertContains(response, "WALANG ANUNSIYO")
+        self.assertContains(response, 'class="dashboard-empty-group"')
+        self.assertIsNone(response.context["dashboard_benefit"])
+        self.assertEqual(response.context["announcement_items"], [])
         self.assertNotContains(response, "Private post")
         self.assertNotContains(response, "Future post")
         self.assertNotContains(response, 'class="dashboard-benefit-card"')

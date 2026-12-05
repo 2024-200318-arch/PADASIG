@@ -15,6 +15,7 @@ from django.utils import timezone
 from accounts.forms import SeniorRecordDataForm
 from accounts.models import AdministrativeAudit, BulkSeniorImport, Senior, SeniorInvitation
 from accounts.registration import create_senior_account
+from announcements.sms import normalize_mobile_number
 
 CSV_COLUMNS = (
     "senior_id", "full_name", "date_of_birth", "barangay",
@@ -101,7 +102,7 @@ def validate_rows(rows):
         duplicate_values = {
             "senior_id": row.get("senior_id", ""),
             "email": row.get("email", "").casefold(),
-            "mobile_number": mobile,
+            "mobile_number": normalize_mobile_number(mobile),
         }
         for field, value in duplicate_values.items():
             if not value:

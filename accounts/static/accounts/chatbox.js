@@ -26,11 +26,33 @@
   let promptCompleted = false;
   let promptTimer = null;
   let promptFadeTimer = null;
-  const pageScrollTarget = document.querySelector(".portal-workspace") || window;
-  const pageScrollTop = () => pageScrollTarget === window ? window.scrollY : pageScrollTarget.scrollTop;
+  const workspace = document.querySelector(".portal-workspace");
+  const desktopWorkspace = window.matchMedia("(min-width: 761px)");
+  const pageScrollTarget = () => desktopWorkspace.matches && workspace ? workspace : window;
+  const pageScrollTop = () => pageScrollTarget() === window ? window.scrollY : workspace.scrollTop;
   let pageScrollReady = false;
+  let lastPageScrollTop = 0;
   let scrollIntentStart = null;
   let lastTouchY = null;
+
+  // Save display preferences in this tab before navigation can race a session write.
+  // Conversation history and authorization remain on the server.
+  const viewStateKey = "padasig-assistant-view";
+  const viewScope = root.dataset.viewScope;
+  let viewState = {};
+  if (viewScope) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(viewStateKey));
+      if (saved?.scope === viewScope) viewState = saved;
+      else sessionStorage.removeItem(viewStateKey);
+    } catch (_) { /* Portal session state remains available. */ }
+  }
+  const rememberView = (change) => {
+    if (!viewScope) return;
+    viewState = { ...viewState, ...change, scope: viewScope };
+    try { sessionStorage.setItem(viewStateKey, JSON.stringify(viewState)); }
+    catch (_) { /* The current page can still use its in-memory state. */ }
+  };
 
   const setIcons = () => window.lucide?.createIcons?.({ attrs: { "stroke-width": 2 } });
   const scrollToLatest = () => {
@@ -58,6 +80,7 @@
   });
 
   const persistOpenState = (isOpen) => {
+    rememberView({ isOpen });
     postAction(
       { action: "set_open", is_open: isOpen },
       { keepalive: true },
@@ -67,6 +90,7 @@
   const completePromptAnimation = () => {
     if (promptCompleted) return;
     promptCompleted = true;
+    rememberView({ prompted: { ...viewState.prompted, [root.dataset.page]: true } });
     postAction({
       action: "complete_prompt",
       page: root.dataset.page,
@@ -106,7 +130,7 @@
 
   function armDownwardScrollIntent() {
     if (!pageScrollReady || !promptRequested || promptStarted || !panel.hidden) return;
-    if (scrollIntentStart === null) scrollIntentStart = pageScrollTop();
+    if (scrollIntentStart === null) scrollIntentStart = lastPageScrollTop;
   }
 
   function openPanel({ focus = true, persist = true, animate = true } = {}) {
@@ -382,6 +406,7 @@
       const response = await postAction({ action: "clear" });
       if (!response.ok) throw new Error();
       conversation.innerHTML = initialMarkup;
+      rememberView({ scrollTop: 0 });
       input.value = "";
       setBusy(false);
       setIcons();
@@ -417,33 +442,50 @@
     submitMessage();
   });
   conversation.addEventListener("scroll", () => {
-    if (restoringHistory) return;
+    if (restoringHistory || panel.hidden) return;
+    rememberView({ scrollTop: conversation.scrollTop });
     window.clearTimeout(scrollPersistTimer);
     scrollPersistTimer = window.setTimeout(() => {
       postAction({ action: "set_scroll", scroll_top: conversation.scrollTop }).catch(() => {});
     }, 350);
   }, { passive: true });
-  pageScrollTarget.addEventListener("wheel", (event) => {
+  const onWheel = (event) => {
+    if (event.currentTarget !== pageScrollTarget() || panel.contains(event.target)) return;
     if (event.deltaY > 0) armDownwardScrollIntent();
     else if (event.deltaY < 0) scrollIntentStart = null;
-  }, { passive: true });
-  pageScrollTarget.addEventListener("touchstart", (event) => {
-    lastTouchY = event.touches[0]?.clientY ?? null;
-  }, { passive: true });
-  pageScrollTarget.addEventListener("touchmove", (event) => {
+  };
+  const onTouchStart = (event) => {
+    if (event.currentTarget === pageScrollTarget()) lastTouchY = event.touches[0]?.clientY ?? null;
+  };
+  const onTouchMove = (event) => {
+    if (event.currentTarget !== pageScrollTarget() || panel.contains(event.target)) return;
     const touchY = event.touches[0]?.clientY;
     if (lastTouchY !== null && touchY !== undefined && touchY < lastTouchY) armDownwardScrollIntent();
     if (touchY !== undefined) lastTouchY = touchY;
-  }, { passive: true });
-  pageScrollTarget.addEventListener("scroll", () => {
-    if (!pageScrollReady || scrollIntentStart === null) return;
+  };
+  const onPageScroll = (event) => {
+    // Window scroll events target the document. Nested scrollers target the workspace.
+    const activeScroller = pageScrollTarget();
+    if (activeScroller === window ? event.target !== document : event.target !== workspace) return;
     const currentScrollTop = pageScrollTop();
+    lastPageScrollTop = currentScrollTop;
+    if (!pageScrollReady || scrollIntentStart === null) return;
     if (currentScrollTop < scrollIntentStart) {
       scrollIntentStart = null;
       return;
     }
     if (currentScrollTop - scrollIntentStart >= 20 && showPrompt()) scrollIntentStart = null;
-  }, { passive: true });
+  };
+  for (const target of [window, workspace].filter(Boolean)) {
+    target.addEventListener("wheel", onWheel, { passive: true });
+    target.addEventListener("touchstart", onTouchStart, { passive: true });
+    target.addEventListener("touchmove", onTouchMove, { passive: true });
+    target.addEventListener("scroll", onPageScroll, { passive: true });
+  }
+  desktopWorkspace.addEventListener("change", () => {
+    lastPageScrollTop = pageScrollTop();
+    scrollIntentStart = null;
+  });
   document.addEventListener("keydown", (event) => {
     const isPageScrollKey = ["ArrowDown", "PageDown", "End", " "].includes(event.key);
     const isTypingTarget = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
@@ -473,10 +515,13 @@
     window.clearTimeout(promptTimer);
     window.clearTimeout(promptFadeTimer);
     if (promptStarted) completePromptAnimation();
-    postAction({
-      action: "set_scroll",
-      scroll_top: conversation.scrollTop,
-    }, { keepalive: true }).catch(() => {});
+    if (!panel.hidden && !restoringHistory) {
+      rememberView({ scrollTop: conversation.scrollTop });
+      postAction({
+        action: "set_scroll",
+        scroll_top: conversation.scrollTop,
+      }, { keepalive: true }).catch(() => {});
+    }
     if (!activeRequest) return;
     ++requestNumber;
     activeController?.abort();
@@ -500,8 +545,9 @@
       if (!response.ok) return;
       const state = await response.json();
       renderHistory(state.history);
-      restoredScrollTop = Number.isFinite(Number(state.scroll_top)) ? Math.max(0, Number(state.scroll_top)) : 0;
-      if (state.is_open) openPanel({ focus: false, persist: false, animate: false });
+      const savedScroll = viewState.scrollTop ?? state.scroll_top;
+      restoredScrollTop = Number.isFinite(savedScroll) ? Math.max(0, savedScroll) : 0;
+      if (viewState.isOpen ?? state.is_open) openPanel({ focus: false, persist: false, animate: false });
       else closePanel({ focus: false, persist: false });
       if (state.play_mascot_animation) {
         const completeMascotAnimation = () => postAction({
@@ -517,15 +563,16 @@
           }, { once: true });
         }
       }
-      promptRequested = Boolean(state.play_prompt_animation);
+      promptRequested = Boolean(state.play_prompt_animation && !viewState.prompted?.[root.dataset.page]);
     } catch (_) {
       // The static welcome remains usable if session state cannot be restored.
     } finally {
-      restoringHistory = false;
       window.requestAnimationFrame(() => {
         conversation.scrollTop = restoredScrollTop;
+        restoringHistory = false;
         root.classList.remove("is-restoring");
         window.requestAnimationFrame(() => {
+          lastPageScrollTop = pageScrollTop();
           scrollIntentStart = null;
           pageScrollReady = true;
         });

@@ -1,4 +1,5 @@
 from accounts.administration import ensure_administrator
+from datetime import time
 from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
@@ -77,6 +78,8 @@ class AdministrativeWorkflowTests(TestCase):
             body="Official OSCA announcement details.",
             publish_date=timezone.localdate(),
             payout_date=timezone.localdate(),
+            payout_start_time=time(9),
+            payout_end_time=time(12),
             venue="OSCA Service Center",
             required_documents="Senior Citizen ID",
             proxy_requirements="Authorization letter",

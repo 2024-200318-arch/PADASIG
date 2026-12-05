@@ -3,6 +3,7 @@
   class="padasig-chatbox{% if request.session.chatbot_is_open %} is-restoring{% endif %}"
   data-chatbox
   data-page="{{ request.resolver_match.url_name }}"
+  data-view-scope="{{ chatbot_browser_scope }}"
   data-endpoint="{% url 'accounts:chatbot' %}"
   data-error-message="{% label 'Hindi makakonekta ngayon. Subukan muli o gamitin ang mga pagpipilian.' 'I could not connect right now. Try again or use the options below.' %}"
   data-you-label="{% label 'Kayo' 'You' %}"

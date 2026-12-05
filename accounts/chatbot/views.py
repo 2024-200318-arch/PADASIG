@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 import uuid
 
 from django.http import JsonResponse
@@ -8,6 +9,7 @@ from django.views.decorators.http import require_POST
 from .gemini import GeminiIntentClassifier
 from .history import (
     ChatbotSessionState,
+    MASCOT_PAGES,
     begin_request,
     cancel_request,
     complete_request,
@@ -37,10 +39,15 @@ def chatbot(request):
     if not isinstance(payload, dict):
         return _error("The chatbot request must be an object.")
 
-    state = ChatbotSessionState(request.session, senior_pk=request.senior.pk)
     action = payload.get("action")
+    page = payload.get("page", "")
+    if action in ("state", "complete_mascot", "complete_prompt") and (
+        not isinstance(page, str) or (page and page not in MASCOT_PAGES)
+    ):
+        return _error("The chatbot page is invalid.")
+    state = ChatbotSessionState(request.session, senior_pk=request.senior.pk)
     if action == "state":
-        return JsonResponse(state.snapshot(payload.get("page", "")))
+        return JsonResponse(state.snapshot(page))
     if action == "set_open":
         if not isinstance(payload.get("is_open"), bool):
             return _error("The chatbot open state must be true or false.")
@@ -48,23 +55,28 @@ def chatbot(request):
         return JsonResponse({"success": True})
     if action == "set_scroll":
         scroll_top = payload.get("scroll_top")
-        if isinstance(scroll_top, bool) or not isinstance(scroll_top, (int, float)):
+        if type(scroll_top) not in (int, float) or (
+            isinstance(scroll_top, float) and not math.isfinite(scroll_top)
+        ):
             return _error("The chatbot scroll position must be a number.")
         state.set_scroll(scroll_top)
         return JsonResponse({"success": True})
     if action == "complete_mascot":
-        if not state.complete_mascot_animation(payload.get("page", "")):
+        if not state.complete_mascot_animation(page):
             return _error("The chatbot page is invalid.")
         return JsonResponse({"success": True})
     if action == "complete_prompt":
-        if not state.complete_prompt_animation(payload.get("page", "")):
+        if not state.complete_prompt_animation(page):
             return _error("The chatbot page is invalid.")
         return JsonResponse({"success": True})
     if action == "cancel":
         request_id = payload.get("request_id")
         if not valid_request_id(request_id):
             return _error("The chatbot request identifier is invalid.")
-        retry_payload = _retry_payload(payload.get("payload") or {})
+        retry_data = payload.get("payload", {})
+        if not isinstance(retry_data, dict):
+            return _error("The retry payload must be an object.")
+        retry_payload = _retry_payload(retry_data)
         cancel_request(
             state.session_key,
             request_id,
@@ -90,7 +102,7 @@ def chatbot(request):
     explicit_intent = payload.get("intent")
     message = payload.get("message", "")
     if explicit_intent:
-        if explicit_intent not in SUPPORTED_INTENTS or explicit_intent == "unsupported":
+        if not isinstance(explicit_intent, str) or explicit_intent not in SUPPORTED_INTENTS or explicit_intent == "unsupported":
             return _error("That chatbot option is not supported.")
         result = IntentResult((explicit_intent,))
     else:
@@ -126,8 +138,9 @@ def chatbot(request):
         if not safe_for_external_classification(message):
             response_data = service.privacy_rephrase()
         else:
-            if gemini_allowed(request.senior.pk):
-                classification = GeminiIntentClassifier().classify(message)
+            classifier = GeminiIntentClassifier()
+            if classifier.available and gemini_allowed(request.senior.pk):
+                classification = classifier.classify(message)
             else:
                 classification = None
             if classification is None:

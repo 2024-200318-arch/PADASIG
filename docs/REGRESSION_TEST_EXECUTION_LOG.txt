@@ -1,0 +1,768 @@
+PADASIG REGRESSION TEST EXECUTION LOG
+Execution date: December 5, 2026 (Asia/Manila)
+Baseline commit: f30b7acc21f392bb74460ca9030c25dc5b05bf09
+Regression version: main, uncommitted working tree based on the baseline commit
+Baseline workbook SHA-256: 1f0278e4d1448d77b7216abef052943c9e93f7c6a1a786cf4d27e5376a50c746
+
+Isolation: Windows, local PostgreSQL, unique temporary test databases, fictional data,
+temporary private media, in-memory email, and no real SMS or Gemini calls.
+No project code or existing database records were modified by the execution harness.
+05_TESTING_AND_EVALUATION.md was not available in the searched local paths or Git history.
+
+Tracker baseline: 70 passed, 7 failed, 10 errors, 0 skipped, 2 blocked.
+Tracker regression: 85 passed, 2 failed, 0 errors, 0 skipped, 2 blocked.
+Full-suite baseline: 181 passed, 1 failed, 44 errors, 0 skipped (226 methods).
+Full-suite regression: 230 passed, 0 failed, 0 errors, 0 skipped (230 methods).
+Focused regression: 114 passed, 0 failed, 0 errors, 0 skipped.
+
+The initial focused run surfaced two test setup issues after the code changes.
+The account-isolation fixture was still in setup, and the rate-window test patched
+the shared clock used by idle expiry. After correcting both, the focused run passed.
+The first browser pass restored state but exposed mobile wheel-event timing.
+Touch debugging showed the real document scroll target. The final browser pass
+confirmed the wheel prompt, restored history and scroll, and no prompt replay.
+
+Preflight: standard system check passed, no new migrations detected, JavaScript
+syntax checks passed for 16 files, and git diff --check passed.
+
+TRACKER CROSSWALK
+TC-001 | Passed -> Passed | FULL-PG · TC-001
+  Mapped method: accounts/tests.py::test_senior_id_auth_and_internal_username_rejection
+  The mapped test accepted Senior ID credentials and rejected the internal username.
+TC-002 | Passed -> Passed | FULL-PG · TC-002
+  Mapped method: accounts/tests.py::test_leading_zeros_and_initials
+  Reloading the record preserved its leading zero. This method checked storage and model properties. Login behavior is covered separately by TC-001.
+TC-003 | Passed -> Passed | FULL-PG · TC-003
+  Mapped method: accounts/test_portal.py::test_unknown_wrong_inactive_and_internal_username_get_same_error
+  Wrong passwords, unknown IDs, inactive users, and internal usernames produced the same displayed login error.
+TC-004 | Passed -> Passed | FULL-PG · TC-004
+  Mapped method: accounts/test_portal.py::test_lockout_after_five_failures_even_with_correct_password
+  Five failed attempts locked out a subsequent request using the correct password.
+TC-005 | Passed -> Passed | FULL-PG · TC-005
+  Mapped method: accounts/test_portal.py::test_password_then_profile_then_privacy_then_portal_gates
+  The protected portal redirected through password, profile, and privacy setup in order.
+TC-006 | Passed -> Passed | FULL-PG · TC-006
+  Mapped method: accounts/test_portal.py::test_password_then_profile_then_privacy_then_portal_gates
+  Omitting acceptance blocked progression. Confirming acceptance recorded the consent timestamp and allowed entry.
+TC-007 | Passed -> Passed | FULL-PG · TC-007
+  Mapped method: accounts/test_onboarding.py::test_setup_is_mandatory_and_skip_photo_is_explicit
+  Missing address or missing upload/skip decision blocked setup. Explicit skip allowed setup with a valid address.
+TC-008 | Error -> Passed | FULL-PG · TC-008
+  Mapped method: accounts/test_onboarding.py::test_photo_upload_persists_and_is_private
+  The authenticated owner received a PNG, the response stream was consumed, and the unauthenticated request redirected. Windows teardown passed.
+TC-009 | Passed -> Passed | FULL-PG · TC-009
+  Mapped method: accounts/test_onboarding.py::test_profile_photo_update_uses_shared_avatar_and_rejects_invalid_content
+  Invalid image content was rejected and the existing avatar remained.
+TC-010 | Passed -> Passed | FULL-PG · TC-010
+  Mapped method: accounts/test_profile.py::test_address_is_directly_editable_but_identity_is_not
+  The submitted address changed while submitted identity fields remained unchanged.
+TC-011 | Passed -> Passed | FULL-PG · TC-011
+  Mapped method: accounts/test_dashboard.py::test_text_size_is_post_only_and_restricted
+  GET was rejected. Invalid size kept the old value and tested valid POST sizes persisted.
+TC-012 | Passed -> Passed | FULL-PG · TC-012
+  Mapped method: accounts/test_portal.py::test_language_toggle_and_safe_destination
+  The supported language changed and an unsupported destination resolved within the portal.
+TC-013 | Error -> Passed | FULL-PG · TC-013
+  Mapped method: accounts/test_dashboard.py::test_only_own_list_record_controls_included_details
+  The dashboard used only the signed-in senior’s inclusion, showed the matching payout and formatted update date, and withheld unlisted details.
+TC-014 | Error -> Passed | FULL-PG · TC-014
+  Mapped method: accounts/test_dashboard.py::test_dashboard_uses_newest_list_backed_benefit_and_lists_all_posts
+  The newest published list-backed benefit appeared alongside the older published announcement in the feed.
+TC-015 | Error -> Passed | FULL-PG · TC-015
+  Mapped method: accounts/test_dashboard.py::test_unpublished_and_future_posts_do_not_create_dashboard_pair
+  The current empty state rendered with no featured benefit or feed items. Draft and future posts remained absent.
+TC-016 | Passed -> Passed | FULL-PG · TC-016
+  Mapped method: accounts/test_announcements.py::test_opening_post_records_read_once
+  Repeated viewed requests left one read receipt for the senior and post.
+TC-017 | Passed -> Passed | FULL-PG · TC-017
+  Mapped method: accounts/test_announcements.py::test_documents_page_shows_two_requirement_columns_without_checkboxes
+  The response rendered separate senior and proxy requirements with no selection checkboxes.
+TC-018 | Error -> Passed | FULL-PG · TC-018
+  Mapped method: accounts/test_announcements.py::test_requirement_reference_image_is_protected_and_scoped_to_post
+  The correct reference image returned its expected bytes and headers. Unrelated and stale references returned 404. Windows cleanup passed.
+TC-019 | Error -> Passed | FULL-PG · TC-019
+  Mapped method: accounts/test_announcements.py::test_protected_photo_and_redacted_pdf_routes
+  Published poster and permitted redacted PDF returned valid streams. A PDF hidden from seniors returned 404. Windows cleanup passed.
+TC-020 | Error -> Passed | FULL-PG · TC-020
+  Mapped method: announcements/tests.py::test_private_csv_parser_requires_valid_senior_id_column
+  The parser rejected missing senior_id, malformed IDs, and duplicates, and accepted valid identifiers with leading zeros.
+TC-021 | Passed -> Passed | FULL-PG · TC-021
+  Mapped method: announcements/test_admin_workflow.py::test_csv_rejects_duplicate_missing_invalid_and_unregistered_rows
+  The mapped validator rejected duplicate, missing, malformed, and unregistered identifiers.
+TC-022 | Error -> Passed | FULL-PG · TC-022
+  Mapped method: announcements/tests.py::test_csv_sync_exactly_matches_registered_ids
+  Replacing the beneficiary list left exactly the new registered senior and rejected an unregistered ID.
+TC-023 | Passed -> Passed | FULL-PG · TC-023
+  Mapped method: osca/test_wizard.py::test_authorized_staff_can_explicitly_add_normalized_benefit_program
+  Authorized explicit creation added a normalized benefit and associated it with the draft.
+TC-024 | Passed -> Passed | FULL-PG · TC-024
+  Mapped method: osca/test_wizard.py::test_new_benefit_reuses_case_insensitive_match_and_general_remains_available
+  A case-insensitive equivalent program was reused and the general announcement option remained available.
+TC-025 | Passed -> Passed | FULL-PG · TC-025
+  Mapped method: osca/test_wizard.py::test_benefit_creation_requires_permission_on_direct_autosave_request
+  The save returned HTTP 403 without creating a program once add permission was removed.
+TC-026 | Passed -> Passed | FULL-PG · TC-026
+  Mapped method: osca/test_wizard.py::test_payout_next_requires_complete_conditional_group
+  The wizard rejected a partial payout group at step advancement.
+TC-027 | Passed -> Passed | FULL-PG · TC-027
+  Mapped method: osca/test_wizard.py::test_invalid_image_and_pdf_rejected
+  Invalid image and PDF inputs were rejected by the save endpoint.
+TC-028 | Passed -> Passed | FULL-PG · TC-028
+  Mapped method: osca/test_wizard.py::test_invalid_csv_is_atomic_with_session_scoped_error_report
+  The invalid list was rejected; the report was available only to the originating session.
+TC-029 | Passed -> Passed | FULL-PG · TC-029
+  Mapped method: osca/test_wizard.py::test_stale_version_cannot_overwrite_and_creation_retry_cannot_duplicate
+  Stale update was rejected; repeating draft creation did not create a duplicate.
+TC-030 | Passed -> Passed | FULL-PG · TC-030
+  Mapped method: osca/test_wizard.py::test_review_confirm_publish_revision_and_archive_workflow
+  Review, publish, replacement revision, and archive assertions passed; repeating publish was rejected.
+TC-031 | Passed -> Passed | FULL-PG · TC-031
+  Mapped method: osca/test_wizard.py::test_confirmation_stale_review_and_cross_actor_review_rejected
+  Missing confirmation, stale review, and cross-actor review were rejected in the mapped test.
+TC-032 | Passed -> Passed | FULL-PG · TC-032
+  Mapped method: osca/test_wizard.py::test_publication_revalidates_saved_csv
+  Publication was rejected after the saved list was changed to an invalid list.
+TC-033 | Passed -> Passed | FULL-PG · TC-033
+  Mapped method: osca/test_wizard.py::test_detail_uses_continuous_accessible_announcement_overview
+  The detail response contained the structured overview checked by the test. This was a server-rendered markup check.
+TC-034 | Passed -> Passed | FULL-PG · TC-034
+  Mapped method: osca/test_removal.py::test_all_workflow_states_are_soft_removed_with_dependent_history
+  Removal hid each tested workflow state and preserved dependent history.
+TC-035 | Passed -> Passed | FULL-PG · TC-035
+  Mapped method: osca/test_removal.py::test_removed_post_is_inaccessible_to_seniors_and_documents
+  The removed post was unavailable through the tested senior and Documents paths.
+TC-036 | Passed -> Passed | FULL-PG · TC-036
+  Mapped method: osca/test_accounts.py::test_registration_hashes_password_and_initializes_onboarding
+  Individual creation stored a password hash and initialized first-time setup.
+TC-037 | Passed -> Passed | FULL-PG · TC-037
+  Mapped method: osca/test_accounts.py::test_deactivation_ends_sessions_preserves_history_and_reactivation
+  Deactivation revoked the test session and retained history; reactivation restored account access eligibility.
+TC-038 | Passed -> Passed | FULL-PG · TC-038
+  Mapped method: osca/test_accounts.py::test_senior_permanent_deletion_anonymizes_history_and_revokes_access
+  Deleting a manually registered senior anonymized the tested historical links and revoked access.
+TC-039 | Passed -> Passed | FULL-PG · TC-039
+  Mapped method: osca/test_accounts.py::test_last_administrator_protected_in_portal_and_admin
+  Both administrative interfaces rejected the tested action against the last active Administrator.
+TC-040 | Passed -> Passed | FULL-PG · TC-040
+  Mapped method: osca/test_accounts.py::test_read_cards_include_unread_revisions_and_paginate_twelve_per_page
+  The read summary included unread revisions and paginated at twelve rows.
+TC-041 | Passed -> Passed | FULL-PG · TC-041
+  Mapped method: osca/test_bulk_registration.py::test_valid_import_creates_accounts_and_queues_invitations
+  A validated two-row import created both accounts and one queued invitation per senior.
+TC-042 | Passed -> Passed | FULL-PG · TC-042
+  Mapped method: osca/test_bulk_registration.py::test_any_invalid_or_duplicate_row_rejects_entire_import
+  The invalid batch returned HTTP 422, created no seniors, and provided a CSV error report.
+TC-043 | Passed -> Passed | FULL-PG · TC-043
+  Mapped method: osca/test_bulk_registration.py::test_creation_rolls_back_if_one_account_fails
+  The injected creation failure rolled back both senior and invitation creation.
+TC-044 | Passed -> Passed | FULL-PG · TC-044
+  Mapped method: osca/test_bulk_registration.py::test_queue_delivery_and_worker_locking
+  A claimed invitation was unavailable for another claim and the controlled delivery updated its status.
+TC-045 | Passed -> Passed | FULL-PG · TC-045
+  Mapped method: osca/test_bulk_registration.py::test_failed_email_can_be_manually_retried_without_new_accounts
+  The failed invitation was requeued through the tested action without creating another senior account.
+TC-046 | Passed -> Passed | FULL-PG · TC-046
+  Mapped method: osca/test_bulk_registration.py::test_activation_is_single_use_and_expired_tokens_are_rejected
+  Activation succeeded once. Reuse and an expired link were rejected.
+TC-047 | Passed -> Passed | FULL-PG · TC-047
+  Mapped method: announcements/test_sms_textbee.py::test_simulation_records_are_separate_and_make_no_provider_request
+  Disabled live SMS generated a separate simulation record without a provider call.
+TC-048 | Passed -> Passed | FULL-PG · TC-048
+  Mapped method: announcements/test_sms_textbee.py::test_live_requires_confirmation_and_is_idempotent
+  The unconfirmed live request was refused and repeated confirmation kept a single dispatch.
+TC-049 | Passed -> Passed | FULL-PG · TC-049
+  Mapped method: announcements/test_sms_textbee.py::test_mocked_submission_and_delivery_sync
+  Mocked submission and synchronization recorded the provider batch identifier and counts.
+TC-050 | Passed -> Passed | FULL-PG · TC-050
+  Mapped method: announcements/test_sms_textbee.py::test_uncertain_submission_is_not_queued_for_retry
+  The simulated uncertain provider outcome was recorded without automatic requeue.
+TC-051 | Passed -> Passed | FULL-PG · TC-051
+  Mapped method: osca/test_wizard.py::test_sms_batch_is_simulation_only_and_snapshots_recipient_statuses
+  The simulation distinguished valid, invalid, missing, and duplicate recipients.
+TC-052 | Passed -> Passed | FULL-PG · TC-052
+  Mapped method: accounts/test_chatbot.py::test_predefined_and_recognized_questions_never_call_gemini
+  Recognized or predefined questions resolved locally without calling the Gemini mock.
+TC-053 | Passed -> Passed | FULL-PG · TC-053
+  Mapped method: accounts/test_chatbot.py::test_inclusion_is_scoped_to_authenticated_senior
+  The Assistant used the authenticated senior's inclusion record in the tested comparison.
+TC-054 | Passed -> Passed | FULL-PG · TC-054
+  Mapped method: accounts/test_chatbot.py::test_unfamiliar_safe_question_uses_mocked_gemini_intent_only
+  The Gemini mock supplied an approved intent. The answer used local PADASIG data.
+TC-055 | Passed -> Passed | FULL-PG · TC-055
+  Mapped method: accounts/test_chatbot.py::test_personal_information_and_prompt_injection_never_reach_gemini
+  The privacy filter kept the specific personal-data and instruction-like test fixtures away from the Gemini mock.
+TC-056 | Passed -> Passed | FULL-PG · TC-056
+  Mapped method: accounts/test_chatbot.py::test_disabled_gemini_keeps_deterministic_features_and_safe_fallback
+  With Gemini disabled, known questions still resolved and unmatched questions received the fallback.
+TC-057 | Passed -> Passed | FULL-PG · TC-057
+  Mapped method: accounts/test_chatbot.py::test_history_open_state_and_mascot_persist_for_one_login_session
+  Conversation history and open state persisted; mascot and prompt state were checked by page.
+TC-058 | Passed -> Passed | FULL-PG · TC-058
+  Mapped method: accounts/test_chatbot.py::test_history_is_capped_to_fifty_messages
+  The stored conversation stayed within the 50-message limit.
+TC-059 | Passed -> Passed | FULL-PG · TC-059
+  Mapped method: accounts/test_chatbot.py::test_cancelled_navigation_restores_retryable_user_message
+  The cancelled request returned as a retryable user message.
+TC-060 | Passed -> Passed | FULL-PG · TC-060
+  Mapped method: accounts/test_chatbot.py::test_duplicate_request_id_does_not_duplicate_history
+  A duplicate request identifier did not add another exchange to history.
+TC-061 | Passed -> Passed | FULL-PG · TC-061
+  Mapped method: accounts/test_chatbot.py::test_logout_and_account_change_clear_session_conversation
+  Logout and changing senior accounts cleared the previous history and welcome flags.
+TC-062 | Passed -> Passed | FULL-PG · TC-062
+  Mapped method: accounts/test_chatbot.py::test_server_side_rate_limit
+  With a test limit of one request, the next request returned HTTP 429.
+TC-063 | Error -> Passed | FULL-PG · TC-063
+  Mapped method: announcements/tests.py::test_database_rejects_invalid_times_and_negative_amount
+  PostgreSQL rejected both a negative amount and reversed payout times with the fixture otherwise valid.
+TC-064 | Error -> Passed | FULL-PG · TC-064
+  Mapped method: announcements/tests.py::test_database_guards_bulk_writes
+  PostgreSQL triggers rejected invalid bulk inclusion creation, post type updates, and nonstaff updater references.
+TC-065 | Passed -> Passed | FULL-PG · TC-065
+  Mapped method: announcements/tests.py::test_seed_is_repeatable_and_preserves_password
+  Reseeding preserved the existing password and did not duplicate the managed records.
+TC-066 | Passed -> Passed | FULL-PG · TC-066
+  Mapped method: announcements/tests.py::test_seed_refuses_production_settings
+  The seed command refused to execute with DEBUG disabled.
+TC-067 | Passed -> Passed | FULL-PG · TC-067
+  Mapped method: accounts/test_portal.py::test_server_idle_timeout_and_poll_does_not_renew
+  Polling did not renew the idle timer and protected access expired after the test time advanced.
+TC-068 | Passed -> Passed | FULL-PG · TC-068
+  Mapped method: accounts/test_portal.py::test_logout_post_only_and_no_open_redirect
+  GET did not log out the user and the POST logout stayed within allowed destinations.
+TC-069 | Passed -> Passed | FULL-PG · TC-069
+  Mapped method: accounts/test_portal.py::test_csrf_on_login_password_consent_logout_language_and_touch
+  The tested state-changing requests without CSRF tokens returned HTTP 403.
+TC-070 | Passed -> Passed | FULL-PG · TC-070
+  Mapped method: osca/test_accounts.py::test_unassigned_staff_senior_and_anonymous_cannot_access_accounts
+  Anonymous access redirected and seniors or staff without administrative authorization were denied.
+TC-071 | Passed -> Passed | FULL-PG · TC-071
+  Mapped method: accounts/test_chatbot.py::test_request_validation_authentication_and_csrf
+  The mapped cases rejected unauthorized or malformed Assistant requests.
+TC-072 | Passed -> Passed | FULL-PG · TC-072
+  Mapped method: osca/tests.py::test_successful_login_loader_is_consumed_by_first_admin_page_only
+  The staff loader appeared only on the first eligible destination.
+TC-073 | Passed -> Passed | FULL-PG · TC-073
+  Mapped method: osca/tests.py::test_shared_sidebar_logout_requires_modal_confirmation
+  Server-rendered markup contained the explicit confirmation and connected POST logout form.
+TC-074 | Passed -> Passed | HEADLESS-CHROME · TC-074
+  Headless Chrome mobile at 130%. Dashboard width/scroll 375/375 px, Documents 375/375 px. Tab focused A. Touch opened the Assistant and its input was enabled. Panel horizontal bounds 11–364 px.
+TC-075 | Passed -> Passed | HEADLESS-CHROME · TC-075
+  Duplicate CSV uploaded through OSCA browser form. Validation failed banner=true; report HTTP 200, duplicate row listed=true. New account present: False.
+TC-076 | Failed -> Passed | ISOLATED-API · TC-076
+  Password, profile, and consent stages each redirected the Dashboard (302) and denied a CSRF-valid Assistant request (403). The focused test also confirmed access after setup.
+TC-077 | Failed -> Failed | ISOLATED-API · TC-077
+  Deletion returned HTTP 409. Account, invitation, and audit count unchanged: True. No partial deletion observed.
+TC-078 | Failed -> Failed | ISOLATED-API · TC-078
+  Administrator deletion returned HTTP 409. Import, creator, and audit count unchanged: True. No partial deletion observed.
+TC-079 | Failed -> Passed | ISOLATED-API · TC-079
+  Upload of equivalent local and international mobile forms returned HTTP 422; batch invalid, duplicate count 2. Creation was not confirmed.
+TC-080 | Passed -> Passed | ISOLATED-API · TC-080
+  Expired link returned HTTP 400. OSCA password reset returned HTTP 200; temporary credentials reached mandatory password setup: True.
+TC-081 | Blocked -> Blocked | LIVE-BLOCKED · TC-081
+  Live SMTP remains blocked without an authorized inbox and live SMTP configuration. The test backend was in memory.
+TC-082 | Blocked -> Blocked | LIVE-BLOCKED · TC-082
+  Live TextBee delivery remains blocked without an authorized test number. Provider submission and synchronization used mocks or simulation.
+TC-083 | Failed -> Passed | TWO-PROCESS · TC-083
+  With limit 1, same process returned 200 then 429; a second Django process sharing the database returned 429. Clear returned 200 and history went from 2 messages to 0. Time-based retention policy was not established.
+TC-084 | Passed -> Passed | FULL-PG · TC-084
+  Mapped method: accounts/test_chatbot.py::test_scroll_position_is_restored_with_chatbot_state
+  The persisted scroll position returned as 347 in the Assistant state response.
+TC-085 | Passed -> Passed | FULL-PG · TC-085
+  Mapped method: accounts/test_chatbot.py::test_language_switch_does_not_replay_completed_prompt
+  After the language switch, the completed Dashboard prompt stayed ineligible.
+TC-086 | Passed -> Passed | FULL-PG · TC-086
+  Mapped method: accounts/test_chatbot.py::test_logout_restarts_page_mascot_for_same_account
+  A fresh login by the same senior made both welcome animations eligible again.
+TC-087 | Failed -> Passed | HEADLESS-CHROME · TC-087
+  Mobile document scrolled from 0 to 220 px; prompt shown true. Three messages sent and 3 restored. Conversation scroll 110 → 110 px. Panel reopened true; completed prompt replayed false.
+TC-088 | Failed -> Passed | ISOLATED-API · TC-088
+  unknown page HTTP 400, object page HTTP 400, list page HTTP 400, NaN scroll HTTP 400, infinite scroll HTTP 400.
+TC-089 | Passed -> Passed | HEADLESS-CHROME · TC-089
+  Browser Documents showed "Included" for the included fixture and "Not included" for the other account. Before publication the empty dashboard rendered its NO ANNOUNCEMENT label: True.
+
+FOCUSED-PG
+python manage.py test --verbosity 2 --noinput accounts.test_chatbot accounts.test_dashboard accounts.test_announcements accounts.test_onboarding announcements.tests announcements.test_admin_workflow osca.test_bulk_registration osca.test_wizard
+
+Creating test database for alias 'default' ('test_padasig_regression_da5cb1a5be4e')...
+
+Found 114 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: messages, osca, staticfiles
+  Apply all migrations: accounts, admin, announcements, auth, benefits, contenttypes, sessions
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying accounts.0001_initial... OK
+  Applying accounts.0002_loginthrottle... OK
+  Applying accounts.0003_continuous_text_size... OK
+  Applying accounts.0004_senior_onboarding_completed_at_and_more... OK
+  Applying accounts.0005_alter_senior_preferred_language... OK
+  Applying accounts.0006_administrator_account_workflows... OK
+  Applying accounts.0007_consolidate_administrators... OK
+  Applying accounts.0008_account_deletion_history... OK
+  Applying accounts.0009_remove_anonymized_ordinary_activity... OK
+  Applying accounts.0010_bulkseniorimport_seniorinvitation... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying benefits.0001_initial... OK
+  Applying announcements.0001_initial... OK
+  Applying announcements.0002_record_guards... OK
+  Applying announcements.0003_announcement_portal_fields... OK
+  Applying announcements.0004_list_derived_inclusion... OK
+  Applying announcements.0005_requirement_reference_images... OK
+  Applying announcements.0006_alter_announcement_options_announcement_archived_at_and_more... OK
+  Applying announcements.0007_osca_administrative_roles... OK
+  Applying announcements.0008_announcement_removal... OK
+  Applying announcements.0009_grant_remove_announcement... OK
+  Applying announcements.0010_sms_simulation_batch... OK
+  Applying announcements.0011_textbee_sms_outbox... OK
+  Applying announcements.0012_account_deletion_history... OK
+  Applying benefits.0002_benefit_name_ci_trim_unique... OK
+  Applying sessions.0001_initial...test_cancelled_navigation_restores_retryable_user_message (accounts.test_chatbot.ChatbotEndpointTests.test_cancelled_navigation_restores_retryable_user_message) ... ok
+test_context_followups_are_revalidated_and_clearable (accounts.test_chatbot.ChatbotEndpointTests.test_context_followups_are_revalidated_and_clearable) ... ok
+test_disabled_gemini_keeps_deterministic_features_and_safe_fallback (accounts.test_chatbot.ChatbotEndpointTests.test_disabled_gemini_keeps_deterministic_features_and_safe_fallback) ... ok
+test_duplicate_request_id_does_not_duplicate_history (accounts.test_chatbot.ChatbotEndpointTests.test_duplicate_request_id_does_not_duplicate_history) ... ok
+test_history_is_capped_to_fifty_messages (accounts.test_chatbot.ChatbotEndpointTests.test_history_is_capped_to_fifty_messages) ... ok
+test_history_open_state_and_mascot_persist_for_one_login_session (accounts.test_chatbot.ChatbotEndpointTests.test_history_open_state_and_mascot_persist_for_one_login_session) ... ok
+test_hourly_quota_survives_cache_clear_and_resets_next_hour (accounts.test_chatbot.ChatbotEndpointTests.test_hourly_quota_survives_cache_clear_and_resets_next_hour) ... ok
+test_inclusion_is_scoped_to_authenticated_senior (accounts.test_chatbot.ChatbotEndpointTests.test_inclusion_is_scoped_to_authenticated_senior) ... ok
+test_inclusion_without_list_is_unavailable_not_not_listed (accounts.test_chatbot.ChatbotEndpointTests.test_inclusion_without_list_is_unavailable_not_not_listed) ... ok
+test_language_switch_does_not_replay_completed_prompt (accounts.test_chatbot.ChatbotEndpointTests.test_language_switch_does_not_replay_completed_prompt) ... ok
+test_latest_response_uses_only_published_database_values (accounts.test_chatbot.ChatbotEndpointTests.test_latest_response_uses_only_published_database_values) ... ok
+test_logout_and_account_change_clear_session_conversation (accounts.test_chatbot.ChatbotEndpointTests.test_logout_and_account_change_clear_session_conversation) ... ok
+test_logout_restarts_page_mascot_for_same_account (accounts.test_chatbot.ChatbotEndpointTests.test_logout_restarts_page_mascot_for_same_account) ... ok
+test_personal_information_and_prompt_injection_never_reach_gemini (accounts.test_chatbot.ChatbotEndpointTests.test_personal_information_and_prompt_injection_never_reach_gemini) ... ok
+test_personalized_assistant_requires_all_setup_stages (accounts.test_chatbot.ChatbotEndpointTests.test_personalized_assistant_requires_all_setup_stages) ... ok
+test_predefined_and_recognized_questions_never_call_gemini (accounts.test_chatbot.ChatbotEndpointTests.test_predefined_and_recognized_questions_never_call_gemini) ... ok
+test_request_validation_authentication_and_csrf (accounts.test_chatbot.ChatbotEndpointTests.test_request_validation_authentication_and_csrf) ... ok
+test_requirements_and_payout_are_structured_from_database (accounts.test_chatbot.ChatbotEndpointTests.test_requirements_and_payout_are_structured_from_database) ... ok
+test_scroll_position_is_restored_with_chatbot_state (accounts.test_chatbot.ChatbotEndpointTests.test_scroll_position_is_restored_with_chatbot_state) ... ok
+test_server_side_rate_limit (accounts.test_chatbot.ChatbotEndpointTests.test_server_side_rate_limit) ... ok
+test_shared_portal_contains_real_assistant_not_placeholder (accounts.test_chatbot.ChatbotEndpointTests.test_shared_portal_contains_real_assistant_not_placeholder) ... ok
+test_state_input_rejects_unsupported_pages_and_non_finite_scroll (accounts.test_chatbot.ChatbotEndpointTests.test_state_input_rejects_unsupported_pages_and_non_finite_scroll) ... ok
+test_unfamiliar_safe_question_uses_mocked_gemini_intent_only (accounts.test_chatbot.ChatbotEndpointTests.test_unfamiliar_safe_question_uses_mocked_gemini_intent_only) ... ok
+test_adapter_rejects_malformed_or_unapproved_output (accounts.test_chatbot.IntentAndGeminiAdapterTests.test_adapter_rejects_malformed_or_unapproved_output) ... ok
+test_adapter_sends_only_supplied_sanitized_text_and_validates_schema (accounts.test_chatbot.IntentAndGeminiAdapterTests.test_adapter_sends_only_supplied_sanitized_text_and_validates_schema) ... ok
+test_local_registry_handles_misspelling_and_multiple_intents (accounts.test_chatbot.IntentAndGeminiAdapterTests.test_local_registry_handles_misspelling_and_multiple_intents) ... ok
+test_dashboard_uses_newest_list_backed_benefit_and_lists_all_posts (accounts.test_dashboard.DashboardTests.test_dashboard_uses_newest_list_backed_benefit_and_lists_all_posts) ... ok
+test_only_own_list_record_controls_included_details (accounts.test_dashboard.DashboardTests.test_only_own_list_record_controls_included_details) ... ok
+test_text_size_is_post_only_and_restricted (accounts.test_dashboard.DashboardTests.test_text_size_is_post_only_and_restricted) ... ok
+test_unpublished_and_future_posts_do_not_create_dashboard_pair (accounts.test_dashboard.DashboardTests.test_unpublished_and_future_posts_do_not_create_dashboard_pair) ... ok
+test_announcement_modal_keeps_body_visible_and_groups_extra_details (accounts.test_announcements.SeniorAnnouncementViewsTests.test_announcement_modal_keeps_body_visible_and_groups_extra_details) ... ok
+test_dashboard_uses_newest_list_backed_benefit_and_all_published_posts (accounts.test_announcements.SeniorAnnouncementViewsTests.test_dashboard_uses_newest_list_backed_benefit_and_all_published_posts) ... ok
+test_documents_and_announcements_share_the_aligned_content_container (accounts.test_announcements.SeniorAnnouncementViewsTests.test_documents_and_announcements_share_the_aligned_content_container) ... ok
+test_documents_page_shows_three_schedule_columns_and_optional_images (accounts.test_announcements.SeniorAnnouncementViewsTests.test_documents_page_shows_three_schedule_columns_and_optional_images) ... ok
+test_documents_page_shows_two_requirement_columns_without_checkboxes (accounts.test_announcements.SeniorAnnouncementViewsTests.test_documents_page_shows_two_requirement_columns_without_checkboxes) ... ok
+test_modal_never_leaks_another_seniors_record (accounts.test_announcements.SeniorAnnouncementViewsTests.test_modal_never_leaks_another_seniors_record) ... ok
+test_opening_post_records_read_once (accounts.test_announcements.SeniorAnnouncementViewsTests.test_opening_post_records_read_once) ... ok
+test_page_lists_all_published_posts_and_keeps_search (accounts.test_announcements.SeniorAnnouncementViewsTests.test_page_lists_all_published_posts_and_keeps_search) ... ok
+test_page_uses_database_empty_state_when_there_are_no_posts (accounts.test_announcements.SeniorAnnouncementViewsTests.test_page_uses_database_empty_state_when_there_are_no_posts) ... ok
+test_preference_routes_return_to_new_pages (accounts.test_announcements.SeniorAnnouncementViewsTests.test_preference_routes_return_to_new_pages) ... ok
+test_protected_photo_and_redacted_pdf_routes (accounts.test_announcements.SeniorAnnouncementViewsTests.test_protected_photo_and_redacted_pdf_routes) ... ok
+test_requirement_reference_image_is_protected_and_scoped_to_post (accounts.test_announcements.SeniorAnnouncementViewsTests.test_requirement_reference_image_is_protected_and_scoped_to_post) ... ok
+test_tags_come_only_from_list_derived_record (accounts.test_announcements.SeniorAnnouncementViewsTests.test_tags_come_only_from_list_derived_record) ... ok
+test_new_senior_defaults_to_english (accounts.test_onboarding.OnboardingTests.test_new_senior_defaults_to_english) ... ok
+test_photo_upload_persists_and_is_private (accounts.test_onboarding.OnboardingTests.test_photo_upload_persists_and_is_private) ... ok
+test_profile_photo_update_uses_shared_avatar_and_rejects_invalid_content (accounts.test_onboarding.OnboardingTests.test_profile_photo_update_uses_shared_avatar_and_rejects_invalid_content) ... ok
+test_setup_is_mandatory_and_skip_photo_is_explicit (accounts.test_onboarding.OnboardingTests.test_setup_is_mandatory_and_skip_photo_is_explicit) ... ok
+test_csv_sync_exactly_matches_registered_ids (announcements.tests.AnnouncementTests.test_csv_sync_exactly_matches_registered_ids) ... ok
+test_database_guards_bulk_writes (announcements.tests.AnnouncementTests.test_database_guards_bulk_writes) ... ok
+test_database_preserves_leading_zero_id_constraint (announcements.tests.AnnouncementTests.test_database_preserves_leading_zero_id_constraint) ... ok
+test_database_rejects_invalid_times_and_negative_amount (announcements.tests.AnnouncementTests.test_database_rejects_invalid_times_and_negative_amount) ... ok
+test_duplicate_record_and_reminder_conversion_are_rejected (announcements.tests.AnnouncementTests.test_duplicate_record_and_reminder_conversion_are_rejected) ... ok
+test_future_publication_and_unscheduled_posts_are_not_active (announcements.tests.AnnouncementTests.test_future_publication_and_unscheduled_posts_are_not_active) ... ok
+test_inclusion_admin_is_read_only (announcements.tests.AnnouncementTests.test_inclusion_admin_is_read_only) ... ok
+test_private_csv_parser_requires_valid_senior_id_column (announcements.tests.AnnouncementTests.test_private_csv_parser_requires_valid_senior_id_column) ... ok
+test_record_existence_is_the_only_inclusion_state (announcements.tests.AnnouncementTests.test_record_existence_is_the_only_inclusion_state) ... ok
+test_reminder_and_nonstaff_cannot_create_inclusion (announcements.tests.AnnouncementTests.test_reminder_and_nonstaff_cannot_create_inclusion) ... ok
+test_requirement_image_must_match_its_announcement_requirement (announcements.tests.AnnouncementTests.test_requirement_image_must_match_its_announcement_requirement) ... ok
+test_no_active_flag_is_reversible (announcements.tests.SeedTests.test_no_active_flag_is_reversible) ... ok
+test_seed_is_repeatable_and_preserves_password (announcements.tests.SeedTests.test_seed_is_repeatable_and_preserves_password) ... ok
+test_seed_preserves_unmanaged_existing_senior (announcements.tests.SeedTests.test_seed_preserves_unmanaged_existing_senior) ... ok
+test_seed_refuses_production_settings (announcements.tests.SeedTests.test_seed_refuses_production_settings) ... ok
+test_admin_navigation_has_only_approved_pages_in_exact_order (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_admin_navigation_has_only_approved_pages_in_exact_order) ... ok
+test_approved_groups_are_idempotent_and_server_permissions_differ (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_approved_groups_are_idempotent_and_server_permissions_differ) ... ok
+test_archive_preserves_history_but_removes_current_visibility (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_archive_preserves_history_but_removes_current_visibility) ... ok
+test_csv_rejects_duplicate_missing_invalid_and_unregistered_rows (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_csv_rejects_duplicate_missing_invalid_and_unregistered_rows) ... ok
+test_editor_cannot_publish_but_publisher_can_publish_atomically (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_editor_cannot_publish_but_publisher_can_publish_atomically) ... ok
+test_hidden_admin_models_keep_authorized_direct_access (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_hidden_admin_models_keep_authorized_direct_access) ... ok
+test_invalid_admin_upload_offers_private_downloadable_report (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_invalid_admin_upload_offers_private_downloadable_report) ... ok
+test_preview_page_summarizes_publishable_record (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_preview_page_summarizes_publishable_record) ... ok
+test_revision_keeps_published_version_visible_until_replacement (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_revision_keeps_published_version_visible_until_replacement) ... ok
+test_sms_dispatch_can_only_be_recorded_once (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_sms_dispatch_can_only_be_recorded_once) ... ok
+test_workspace_analytics_selection_and_search (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_workspace_analytics_selection_and_search) ... ok
+test_workspace_empty_database_and_permissions (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_workspace_empty_database_and_permissions) ... ok
+test_activation_is_single_use_and_expired_tokens_are_rejected (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_activation_is_single_use_and_expired_tokens_are_rejected) ... ok
+test_any_invalid_or_duplicate_row_rejects_entire_import (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_any_invalid_or_duplicate_row_rejects_entire_import) ... ok
+test_creation_rolls_back_if_one_account_fails (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_creation_rolls_back_if_one_account_fails) ... ok
+test_equivalent_local_and_international_mobile_numbers_are_duplicates (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_equivalent_local_and_international_mobile_numbers_are_duplicates) ... ok
+test_failed_email_can_be_manually_retried_without_new_accounts (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_failed_email_can_be_manually_retried_without_new_accounts) ... ok
+test_queue_delivery_and_worker_locking (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_queue_delivery_and_worker_locking) ... ok
+test_registration_choice_and_template (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_registration_choice_and_template) ... ok
+test_valid_import_creates_accounts_and_queues_invitations (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_valid_import_creates_accounts_and_queues_invitations) ... ok
+test_authorized_staff_can_explicitly_add_normalized_benefit_program (osca.test_wizard.AnnouncementWizardTests.test_authorized_staff_can_explicitly_add_normalized_benefit_program) ... ok
+test_beneficiary_csv_requires_clear_step_one_configuration (osca.test_wizard.AnnouncementWizardTests.test_beneficiary_csv_requires_clear_step_one_configuration) ... ok
+test_benefit_combobox_permission_and_saved_selection_are_rendered (osca.test_wizard.AnnouncementWizardTests.test_benefit_combobox_permission_and_saved_selection_are_rendered) ... ok
+test_benefit_creation_requires_permission_on_direct_autosave_request (osca.test_wizard.AnnouncementWizardTests.test_benefit_creation_requires_permission_on_direct_autosave_request) ... ok
+test_complete_payout_group_advances_and_amount_remains_optional (osca.test_wizard.AnnouncementWizardTests.test_complete_payout_group_advances_and_amount_remains_optional) ... ok
+test_confirmation_stale_review_and_cross_actor_review_rejected (osca.test_wizard.AnnouncementWizardTests.test_confirmation_stale_review_and_cross_actor_review_rejected) ... ok
+test_cross_announcement_reference_is_rejected (osca.test_wizard.AnnouncementWizardTests.test_cross_announcement_reference_is_rejected) ... ok
+test_detail_uses_continuous_accessible_announcement_overview (osca.test_wizard.AnnouncementWizardTests.test_detail_uses_continuous_accessible_announcement_overview) ... ok
+test_draft_allows_schema_safe_partial_payout_but_not_invalid_times (osca.test_wizard.AnnouncementWizardTests.test_draft_allows_schema_safe_partial_payout_but_not_invalid_times) ... ok
+test_error_report_escapes_rejected_spreadsheet_formulas (osca.test_wizard.AnnouncementWizardTests.test_error_report_escapes_rejected_spreadsheet_formulas) ... ok
+test_files_and_ordered_requirements_survive_saves_and_resume (osca.test_wizard.AnnouncementWizardTests.test_files_and_ordered_requirements_survive_saves_and_resume) ... ok
+test_general_announcement_may_skip_empty_payout_step (osca.test_wizard.AnnouncementWizardTests.test_general_announcement_may_skip_empty_payout_step) ... ok
+test_invalid_csv_is_atomic_with_session_scoped_error_report (osca.test_wizard.AnnouncementWizardTests.test_invalid_csv_is_atomic_with_session_scoped_error_report) ... ok
+test_invalid_image_and_pdf_rejected (osca.test_wizard.AnnouncementWizardTests.test_invalid_image_and_pdf_rejected) ... ok
+test_invalid_payout_and_duplicate_requirements_rejected (osca.test_wizard.AnnouncementWizardTests.test_invalid_payout_and_duplicate_requirements_rejected) ... ok
+test_invalid_replacement_preserves_existing_draft_and_file (osca.test_wizard.AnnouncementWizardTests.test_invalid_replacement_preserves_existing_draft_and_file) ... ok
+test_live_sms_publish_requires_separate_explicit_confirmation (osca.test_wizard.AnnouncementWizardTests.test_live_sms_publish_requires_separate_explicit_confirmation) ... ok
+test_missing_saved_csv_blocks_review (osca.test_wizard.AnnouncementWizardTests.test_missing_saved_csv_blocks_review) ... ok
+test_new_benefit_reuses_case_insensitive_match_and_general_remains_available (osca.test_wizard.AnnouncementWizardTests.test_new_benefit_reuses_case_insensitive_match_and_general_remains_available) ... ok
+test_next_and_validate_require_content_and_title (osca.test_wizard.AnnouncementWizardTests.test_next_and_validate_require_content_and_title) ... ok
+test_payout_next_requires_complete_conditional_group (osca.test_wizard.AnnouncementWizardTests.test_payout_next_requires_complete_conditional_group) ... ok
+test_publication_revalidates_saved_csv (osca.test_wizard.AnnouncementWizardTests.test_publication_revalidates_saved_csv) ... ok
+test_published_record_cannot_be_autosaved (osca.test_wizard.AnnouncementWizardTests.test_published_record_cannot_be_autosaved) ... ok
+test_removed_model_permission_blocks_saves_and_private_file_access (osca.test_wizard.AnnouncementWizardTests.test_removed_model_permission_blocks_saves_and_private_file_access) ... ok
+test_review_confirm_publish_revision_and_archive_workflow (osca.test_wizard.AnnouncementWizardTests.test_review_confirm_publish_revision_and_archive_workflow) ... ok
+test_roles_csrf_and_post_only_mutations (osca.test_wizard.AnnouncementWizardTests.test_roles_csrf_and_post_only_mutations) ... ok
+test_sms_batch_is_simulation_only_and_snapshots_recipient_statuses (osca.test_wizard.AnnouncementWizardTests.test_sms_batch_is_simulation_only_and_snapshots_recipient_statuses) ... ok
+test_sms_message_validation_and_segment_estimates (osca.test_wizard.AnnouncementWizardTests.test_sms_message_validation_and_segment_estimates) ... ok
+test_sms_snapshot_survives_navigation_after_uploaded_input_is_cleared (osca.test_wizard.AnnouncementWizardTests.test_sms_snapshot_survives_navigation_after_uploaded_input_is_cleared) ... ok
+test_stale_version_cannot_overwrite_and_creation_retry_cannot_duplicate (osca.test_wizard.AnnouncementWizardTests.test_stale_version_cannot_overwrite_and_creation_retry_cannot_duplicate) ... ok
+test_title_only_autosave_is_private_draft_with_no_inclusions_or_dispatch (osca.test_wizard.AnnouncementWizardTests.test_title_only_autosave_is_private_draft_with_no_inclusions_or_dispatch) ... ok
+test_valid_csv_reaches_sms_step_and_retains_announcement_configuration (osca.test_wizard.AnnouncementWizardTests.test_valid_csv_reaches_sms_step_and_retains_announcement_configuration) ... ok
+
+----------------------------------------------------------------------
+Ran 114 tests in 17.440s
+
+OK
+Destroying test database for alias 'default' ('test_padasig_regression_da5cb1a5be4e')...
+
+ OK
+System check identified no issues (0 silenced).
+Invitation [fictional fixture]: failed
+Invitation [fictional fixture]: failed
+Processed 2 invitation(s).
+Invitation [fictional fixture]: sent
+Invitation [fictional fixture]: sent
+Processed 2 invitation(s).
+
+
+FULL-PG
+python manage.py test --verbosity 2 --noinput
+
+Creating test database for alias 'default' ('test_padasig_regression_b021bab4e0b6')...
+
+Found 230 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: messages, osca, staticfiles
+  Apply all migrations: accounts, admin, announcements, auth, benefits, contenttypes, sessions
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying accounts.0001_initial... OK
+  Applying accounts.0002_loginthrottle... OK
+  Applying accounts.0003_continuous_text_size... OK
+  Applying accounts.0004_senior_onboarding_completed_at_and_more... OK
+  Applying accounts.0005_alter_senior_preferred_language... OK
+  Applying accounts.0006_administrator_account_workflows... OK
+  Applying accounts.0007_consolidate_administrators... OK
+  Applying accounts.0008_account_deletion_history... OK
+  Applying accounts.0009_remove_anonymized_ordinary_activity... OK
+  Applying accounts.0010_bulkseniorimport_seniorinvitation... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying benefits.0001_initial... OK
+  Applying announcements.0001_initial... OK
+  Applying announcements.0002_record_guards... OK
+  Applying announcements.0003_announcement_portal_fields... OK
+  Applying announcements.0004_list_derived_inclusion... OK
+  Applying announcements.0005_requirement_reference_images... OK
+  Applying announcements.0006_alter_announcement_options_announcement_archived_at_and_more... OK
+  Applying announcements.0007_osca_administrative_roles... OK
+  Applying announcements.0008_announcement_removal... OK
+  Applying announcements.0009_grant_remove_announcement... OK
+  Applying announcements.0010_sms_simulation_batch... OK
+  Applying announcements.0011_textbee_sms_outbox... OK
+  Applying announcements.0012_account_deletion_history... OK
+  Applying benefits.0002_benefit_name_ci_trim_unique... OK
+  Applying sessions.0001_initial...test_announcement_modal_keeps_body_visible_and_groups_extra_details (accounts.test_announcements.SeniorAnnouncementViewsTests.test_announcement_modal_keeps_body_visible_and_groups_extra_details) ... ok
+test_dashboard_uses_newest_list_backed_benefit_and_all_published_posts (accounts.test_announcements.SeniorAnnouncementViewsTests.test_dashboard_uses_newest_list_backed_benefit_and_all_published_posts) ... ok
+test_documents_and_announcements_share_the_aligned_content_container (accounts.test_announcements.SeniorAnnouncementViewsTests.test_documents_and_announcements_share_the_aligned_content_container) ... ok
+test_documents_page_shows_three_schedule_columns_and_optional_images (accounts.test_announcements.SeniorAnnouncementViewsTests.test_documents_page_shows_three_schedule_columns_and_optional_images) ... ok
+test_documents_page_shows_two_requirement_columns_without_checkboxes (accounts.test_announcements.SeniorAnnouncementViewsTests.test_documents_page_shows_two_requirement_columns_without_checkboxes) ... ok
+test_modal_never_leaks_another_seniors_record (accounts.test_announcements.SeniorAnnouncementViewsTests.test_modal_never_leaks_another_seniors_record) ... ok
+test_opening_post_records_read_once (accounts.test_announcements.SeniorAnnouncementViewsTests.test_opening_post_records_read_once) ... ok
+test_page_lists_all_published_posts_and_keeps_search (accounts.test_announcements.SeniorAnnouncementViewsTests.test_page_lists_all_published_posts_and_keeps_search) ... ok
+test_page_uses_database_empty_state_when_there_are_no_posts (accounts.test_announcements.SeniorAnnouncementViewsTests.test_page_uses_database_empty_state_when_there_are_no_posts) ... ok
+test_preference_routes_return_to_new_pages (accounts.test_announcements.SeniorAnnouncementViewsTests.test_preference_routes_return_to_new_pages) ... ok
+test_protected_photo_and_redacted_pdf_routes (accounts.test_announcements.SeniorAnnouncementViewsTests.test_protected_photo_and_redacted_pdf_routes) ... ok
+test_requirement_reference_image_is_protected_and_scoped_to_post (accounts.test_announcements.SeniorAnnouncementViewsTests.test_requirement_reference_image_is_protected_and_scoped_to_post) ... ok
+test_tags_come_only_from_list_derived_record (accounts.test_announcements.SeniorAnnouncementViewsTests.test_tags_come_only_from_list_derived_record) ... ok
+test_cancelled_navigation_restores_retryable_user_message (accounts.test_chatbot.ChatbotEndpointTests.test_cancelled_navigation_restores_retryable_user_message) ... ok
+test_context_followups_are_revalidated_and_clearable (accounts.test_chatbot.ChatbotEndpointTests.test_context_followups_are_revalidated_and_clearable) ... ok
+test_disabled_gemini_keeps_deterministic_features_and_safe_fallback (accounts.test_chatbot.ChatbotEndpointTests.test_disabled_gemini_keeps_deterministic_features_and_safe_fallback) ... ok
+test_duplicate_request_id_does_not_duplicate_history (accounts.test_chatbot.ChatbotEndpointTests.test_duplicate_request_id_does_not_duplicate_history) ... ok
+test_history_is_capped_to_fifty_messages (accounts.test_chatbot.ChatbotEndpointTests.test_history_is_capped_to_fifty_messages) ... ok
+test_history_open_state_and_mascot_persist_for_one_login_session (accounts.test_chatbot.ChatbotEndpointTests.test_history_open_state_and_mascot_persist_for_one_login_session) ... ok
+test_hourly_quota_survives_cache_clear_and_resets_next_hour (accounts.test_chatbot.ChatbotEndpointTests.test_hourly_quota_survives_cache_clear_and_resets_next_hour) ... ok
+test_inclusion_is_scoped_to_authenticated_senior (accounts.test_chatbot.ChatbotEndpointTests.test_inclusion_is_scoped_to_authenticated_senior) ... ok
+test_inclusion_without_list_is_unavailable_not_not_listed (accounts.test_chatbot.ChatbotEndpointTests.test_inclusion_without_list_is_unavailable_not_not_listed) ... ok
+test_language_switch_does_not_replay_completed_prompt (accounts.test_chatbot.ChatbotEndpointTests.test_language_switch_does_not_replay_completed_prompt) ... ok
+test_latest_response_uses_only_published_database_values (accounts.test_chatbot.ChatbotEndpointTests.test_latest_response_uses_only_published_database_values) ... ok
+test_logout_and_account_change_clear_session_conversation (accounts.test_chatbot.ChatbotEndpointTests.test_logout_and_account_change_clear_session_conversation) ... ok
+test_logout_restarts_page_mascot_for_same_account (accounts.test_chatbot.ChatbotEndpointTests.test_logout_restarts_page_mascot_for_same_account) ... ok
+test_personal_information_and_prompt_injection_never_reach_gemini (accounts.test_chatbot.ChatbotEndpointTests.test_personal_information_and_prompt_injection_never_reach_gemini) ... ok
+test_personalized_assistant_requires_all_setup_stages (accounts.test_chatbot.ChatbotEndpointTests.test_personalized_assistant_requires_all_setup_stages) ... ok
+test_predefined_and_recognized_questions_never_call_gemini (accounts.test_chatbot.ChatbotEndpointTests.test_predefined_and_recognized_questions_never_call_gemini) ... ok
+test_request_validation_authentication_and_csrf (accounts.test_chatbot.ChatbotEndpointTests.test_request_validation_authentication_and_csrf) ... ok
+test_requirements_and_payout_are_structured_from_database (accounts.test_chatbot.ChatbotEndpointTests.test_requirements_and_payout_are_structured_from_database) ... ok
+test_scroll_position_is_restored_with_chatbot_state (accounts.test_chatbot.ChatbotEndpointTests.test_scroll_position_is_restored_with_chatbot_state) ... ok
+test_server_side_rate_limit (accounts.test_chatbot.ChatbotEndpointTests.test_server_side_rate_limit) ... ok
+test_shared_portal_contains_real_assistant_not_placeholder (accounts.test_chatbot.ChatbotEndpointTests.test_shared_portal_contains_real_assistant_not_placeholder) ... ok
+test_state_input_rejects_unsupported_pages_and_non_finite_scroll (accounts.test_chatbot.ChatbotEndpointTests.test_state_input_rejects_unsupported_pages_and_non_finite_scroll) ... ok
+test_unfamiliar_safe_question_uses_mocked_gemini_intent_only (accounts.test_chatbot.ChatbotEndpointTests.test_unfamiliar_safe_question_uses_mocked_gemini_intent_only) ... ok
+test_adapter_rejects_malformed_or_unapproved_output (accounts.test_chatbot.IntentAndGeminiAdapterTests.test_adapter_rejects_malformed_or_unapproved_output) ... ok
+test_adapter_sends_only_supplied_sanitized_text_and_validates_schema (accounts.test_chatbot.IntentAndGeminiAdapterTests.test_adapter_sends_only_supplied_sanitized_text_and_validates_schema) ... ok
+test_local_registry_handles_misspelling_and_multiple_intents (accounts.test_chatbot.IntentAndGeminiAdapterTests.test_local_registry_handles_misspelling_and_multiple_intents) ... ok
+test_dashboard_uses_newest_list_backed_benefit_and_lists_all_posts (accounts.test_dashboard.DashboardTests.test_dashboard_uses_newest_list_backed_benefit_and_lists_all_posts) ... ok
+test_only_own_list_record_controls_included_details (accounts.test_dashboard.DashboardTests.test_only_own_list_record_controls_included_details) ... ok
+test_text_size_is_post_only_and_restricted (accounts.test_dashboard.DashboardTests.test_text_size_is_post_only_and_restricted) ... ok
+test_unpublished_and_future_posts_do_not_create_dashboard_pair (accounts.test_dashboard.DashboardTests.test_unpublished_and_future_posts_do_not_create_dashboard_pair) ... ok
+test_new_senior_defaults_to_english (accounts.test_onboarding.OnboardingTests.test_new_senior_defaults_to_english) ... ok
+test_photo_upload_persists_and_is_private (accounts.test_onboarding.OnboardingTests.test_photo_upload_persists_and_is_private) ... ok
+test_profile_photo_update_uses_shared_avatar_and_rejects_invalid_content (accounts.test_onboarding.OnboardingTests.test_profile_photo_update_uses_shared_avatar_and_rejects_invalid_content) ... ok
+test_setup_is_mandatory_and_skip_photo_is_explicit (accounts.test_onboarding.OnboardingTests.test_setup_is_mandatory_and_skip_photo_is_explicit) ... ok
+test_admin_password_reset_forces_setup_and_invalidates_old_session (accounts.test_portal.PortalTests.test_admin_password_reset_forces_setup_and_invalidates_old_session) ... ok
+test_authenticated_portal_uses_shared_padasig_assistant (accounts.test_portal.PortalTests.test_authenticated_portal_uses_shared_padasig_assistant) ... ok
+test_csrf_on_login_password_consent_logout_language_and_touch (accounts.test_portal.PortalTests.test_csrf_on_login_password_consent_logout_language_and_touch) ... ok
+test_error_ui_marks_both_fields_without_revealing_account (accounts.test_portal.PortalTests.test_error_ui_marks_both_fields_without_revealing_account) ... ok
+test_expired_page_returns_login (accounts.test_portal.PortalTests.test_expired_page_returns_login) ... ok
+test_ip_limit_also_blocks_rotating_ids (accounts.test_portal.PortalTests.test_ip_limit_also_blocks_rotating_ids) ... ok
+test_language_toggle_and_safe_destination (accounts.test_portal.PortalTests.test_language_toggle_and_safe_destination) ... ok
+test_loading_screen_requires_a_successful_login_and_is_one_time (accounts.test_portal.PortalTests.test_loading_screen_requires_a_successful_login_and_is_one_time) ... ok
+test_lockout_after_five_failures_even_with_correct_password (accounts.test_portal.PortalTests.test_lockout_after_five_failures_even_with_correct_password) ... ok
+test_login_ui_defaults_to_english_with_empty_inputs (accounts.test_portal.PortalTests.test_login_ui_defaults_to_english_with_empty_inputs) ... ok
+test_logout_post_only_and_no_open_redirect (accounts.test_portal.PortalTests.test_logout_post_only_and_no_open_redirect) ... ok
+test_password_then_profile_then_privacy_then_portal_gates (accounts.test_portal.PortalTests.test_password_then_profile_then_privacy_then_portal_gates) ... ok
+test_password_validation_and_same_password (accounts.test_portal.PortalTests.test_password_validation_and_same_password) ... ok
+test_public_login_and_help (accounts.test_portal.PortalTests.test_public_login_and_help) ... ok
+test_returning_senior_skips_setup_and_text_preference_applies (accounts.test_portal.PortalTests.test_returning_senior_skips_setup_and_text_preference_applies) ... ok
+test_server_idle_timeout_and_poll_does_not_renew (accounts.test_portal.PortalTests.test_server_idle_timeout_and_poll_does_not_renew) ... ok
+test_staff_cannot_use_senior_pages (accounts.test_portal.PortalTests.test_staff_cannot_use_senior_pages) ... ok
+test_unknown_wrong_inactive_and_internal_username_get_same_error (accounts.test_portal.PortalTests.test_unknown_wrong_inactive_and_internal_username_get_same_error) ... ok
+test_address_is_directly_editable_but_identity_is_not (accounts.test_profile.ProfileTests.test_address_is_directly_editable_but_identity_is_not) ... ok
+test_profile_has_one_address_only_edit_entry_point (accounts.test_profile.ProfileTests.test_profile_has_one_address_only_edit_entry_point) ... ok
+test_profile_rejects_every_update_except_address (accounts.test_profile.ProfileTests.test_profile_rejects_every_update_except_address) ... ok
+test_profile_uses_authenticated_senior (accounts.test_profile.ProfileTests.test_profile_uses_authenticated_senior) ... ok
+test_settings_return_to_profile (accounts.test_profile.ProfileTests.test_settings_return_to_profile) ... ok
+test_admin_can_create_senior_with_hashed_password (accounts.tests.AccountsTests.test_admin_can_create_senior_with_hashed_password) ... ok
+test_leading_zeros_and_initials (accounts.tests.AccountsTests.test_leading_zeros_and_initials) ... ok
+test_login_available_but_pdfs_remain_private (accounts.tests.AccountsTests.test_login_available_but_pdfs_remain_private) ... ok
+test_normalization_does_not_guess_ocr_letters (accounts.tests.AccountsTests.test_normalization_does_not_guess_ocr_letters) ... ok
+test_pending_contact_does_not_change_approved_contact (accounts.tests.AccountsTests.test_pending_contact_does_not_change_approved_contact) ... ok
+test_senior_id_auth_and_internal_username_rejection (accounts.tests.AccountsTests.test_senior_id_auth_and_internal_username_rejection) ... ok
+test_staff_has_username_without_senior_profile (accounts.tests.AccountsTests.test_staff_has_username_without_senior_profile) ... ok
+test_admin_navigation_has_only_approved_pages_in_exact_order (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_admin_navigation_has_only_approved_pages_in_exact_order) ... ok
+test_approved_groups_are_idempotent_and_server_permissions_differ (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_approved_groups_are_idempotent_and_server_permissions_differ) ... ok
+test_archive_preserves_history_but_removes_current_visibility (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_archive_preserves_history_but_removes_current_visibility) ... ok
+test_csv_rejects_duplicate_missing_invalid_and_unregistered_rows (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_csv_rejects_duplicate_missing_invalid_and_unregistered_rows) ... ok
+test_editor_cannot_publish_but_publisher_can_publish_atomically (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_editor_cannot_publish_but_publisher_can_publish_atomically) ... ok
+test_hidden_admin_models_keep_authorized_direct_access (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_hidden_admin_models_keep_authorized_direct_access) ... ok
+test_invalid_admin_upload_offers_private_downloadable_report (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_invalid_admin_upload_offers_private_downloadable_report) ... ok
+test_preview_page_summarizes_publishable_record (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_preview_page_summarizes_publishable_record) ... ok
+test_revision_keeps_published_version_visible_until_replacement (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_revision_keeps_published_version_visible_until_replacement) ... ok
+test_sms_dispatch_can_only_be_recorded_once (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_sms_dispatch_can_only_be_recorded_once) ... ok
+test_workspace_analytics_selection_and_search (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_workspace_analytics_selection_and_search) ... ok
+test_workspace_empty_database_and_permissions (announcements.test_admin_workflow.AdministrativeWorkflowTests.test_workspace_empty_database_and_permissions) ... ok
+test_live_requires_confirmation_and_is_idempotent (announcements.test_sms_textbee.SMSDispatchWorkflowTests.test_live_requires_confirmation_and_is_idempotent) ... ok
+test_mocked_submission_and_delivery_sync (announcements.test_sms_textbee.SMSDispatchWorkflowTests.test_mocked_submission_and_delivery_sync) ... ok
+test_removal_cancels_a_future_queued_dispatch (announcements.test_sms_textbee.SMSDispatchWorkflowTests.test_removal_cancels_a_future_queued_dispatch) ... ok
+test_simulation_records_are_separate_and_make_no_provider_request (announcements.test_sms_textbee.SMSDispatchWorkflowTests.test_simulation_records_are_separate_and_make_no_provider_request) ... ok
+test_uncertain_submission_is_not_queued_for_retry (announcements.test_sms_textbee.SMSDispatchWorkflowTests.test_uncertain_submission_is_not_queued_for_retry) ... ok
+test_send_uses_official_shape_without_exposing_credentials (announcements.test_sms_textbee.TextBeeProviderTests.test_send_uses_official_shape_without_exposing_credentials) ... ok
+test_timeout_is_uncertain_and_never_contains_api_key (announcements.test_sms_textbee.TextBeeProviderTests.test_timeout_is_uncertain_and_never_contains_api_key) ... ok
+test_csv_sync_exactly_matches_registered_ids (announcements.tests.AnnouncementTests.test_csv_sync_exactly_matches_registered_ids) ... ok
+test_database_guards_bulk_writes (announcements.tests.AnnouncementTests.test_database_guards_bulk_writes) ... ok
+test_database_preserves_leading_zero_id_constraint (announcements.tests.AnnouncementTests.test_database_preserves_leading_zero_id_constraint) ... ok
+test_database_rejects_invalid_times_and_negative_amount (announcements.tests.AnnouncementTests.test_database_rejects_invalid_times_and_negative_amount) ... ok
+test_duplicate_record_and_reminder_conversion_are_rejected (announcements.tests.AnnouncementTests.test_duplicate_record_and_reminder_conversion_are_rejected) ... ok
+test_future_publication_and_unscheduled_posts_are_not_active (announcements.tests.AnnouncementTests.test_future_publication_and_unscheduled_posts_are_not_active) ... ok
+test_inclusion_admin_is_read_only (announcements.tests.AnnouncementTests.test_inclusion_admin_is_read_only) ... ok
+test_private_csv_parser_requires_valid_senior_id_column (announcements.tests.AnnouncementTests.test_private_csv_parser_requires_valid_senior_id_column) ... ok
+test_record_existence_is_the_only_inclusion_state (announcements.tests.AnnouncementTests.test_record_existence_is_the_only_inclusion_state) ... ok
+test_reminder_and_nonstaff_cannot_create_inclusion (announcements.tests.AnnouncementTests.test_reminder_and_nonstaff_cannot_create_inclusion) ... ok
+test_requirement_image_must_match_its_announcement_requirement (announcements.tests.AnnouncementTests.test_requirement_image_must_match_its_announcement_requirement) ... ok
+test_no_active_flag_is_reversible (announcements.tests.SeedTests.test_no_active_flag_is_reversible) ... ok
+test_seed_is_repeatable_and_preserves_password (announcements.tests.SeedTests.test_seed_is_repeatable_and_preserves_password) ... ok
+test_seed_preserves_unmanaged_existing_senior (announcements.tests.SeedTests.test_seed_preserves_unmanaged_existing_senior) ... ok
+test_seed_refuses_production_settings (announcements.tests.SeedTests.test_seed_refuses_production_settings) ... ok
+test_activity_grouping_filtering_and_complete_history (osca.test_accounts.AccountManagementTests.test_activity_grouping_filtering_and_complete_history) ... ok
+test_activity_search_and_pagination_exclude_anonymized_orphans (osca.test_accounts.AccountManagementTests.test_activity_search_and_pagination_exclude_anonymized_orphans) ... ok
+test_administrator_deletion_preserves_authored_records_and_audits (osca.test_accounts.AccountManagementTests.test_administrator_deletion_preserves_authored_records_and_audits) ... ok
+test_administrator_deletion_protects_self_last_admin_and_superuser (osca.test_accounts.AccountManagementTests.test_administrator_deletion_protects_self_last_admin_and_superuser) ... ok
+test_all_pages_render_and_mutations_are_post_only (osca.test_accounts.AccountManagementTests.test_all_pages_render_and_mutations_are_post_only) ... ok
+test_announcement_record_summaries_details_search_and_revision_identity (osca.test_accounts.AccountManagementTests.test_announcement_record_summaries_details_search_and_revision_identity) ... ok
+test_announcement_record_summaries_use_server_side_pagination (osca.test_accounts.AccountManagementTests.test_announcement_record_summaries_use_server_side_pagination) ... ok
+test_csrf_enforced (osca.test_accounts.AccountManagementTests.test_csrf_enforced) ... ok
+test_deactivation_ends_sessions_preserves_history_and_reactivation (osca.test_accounts.AccountManagementTests.test_deactivation_ends_sessions_preserves_history_and_reactivation) ... ok
+test_delete_actions_and_shared_dialog_render_with_protected_reason (osca.test_accounts.AccountManagementTests.test_delete_actions_and_shared_dialog_render_with_protected_reason) ... ok
+test_double_submission_and_tampered_token_are_safe (osca.test_accounts.AccountManagementTests.test_double_submission_and_tampered_token_are_safe) ... ok
+test_edit_keeps_identity_credentials_and_security_flags (osca.test_accounts.AccountManagementTests.test_edit_keeps_identity_credentials_and_security_flags) ... ok
+test_invalid_duplicate_and_missing_confirmation_do_not_create_accounts (osca.test_accounts.AccountManagementTests.test_invalid_duplicate_and_missing_confirmation_do_not_create_accounts) ... ok
+test_last_administrator_protected_in_portal_and_admin (osca.test_accounts.AccountManagementTests.test_last_administrator_protected_in_portal_and_admin) ... ok
+test_new_administrator_is_forced_to_change_temporary_password (osca.test_accounts.AccountManagementTests.test_new_administrator_is_forced_to_change_temporary_password) ... ok
+test_read_card_avatar_states_for_one_three_four_and_seven_readers (osca.test_accounts.AccountManagementTests.test_read_card_avatar_states_for_one_three_four_and_seven_readers) ... ok
+test_read_card_query_count_does_not_grow_with_cards (osca.test_accounts.AccountManagementTests.test_read_card_query_count_does_not_grow_with_cards) ... ok
+test_read_cards_include_unread_revisions_and_paginate_twelve_per_page (osca.test_accounts.AccountManagementTests.test_read_cards_include_unread_revisions_and_paginate_twelve_per_page) ... ok
+test_readonly_logs_and_historical_records (osca.test_accounts.AccountManagementTests.test_readonly_logs_and_historical_records) ... ok
+test_registration_hashes_password_and_initializes_onboarding (osca.test_accounts.AccountManagementTests.test_registration_hashes_password_and_initializes_onboarding) ... ok
+test_removed_announcement_inclusion_history_remains_accessible (osca.test_accounts.AccountManagementTests.test_removed_announcement_inclusion_history_remains_accessible) ... ok
+test_reset_requires_confirmation_and_preserves_profile_history (osca.test_accounts.AccountManagementTests.test_reset_requires_confirmation_and_preserves_profile_history) ... ok
+test_role_migration_preserves_authorship_and_supports_multiple_admins (osca.test_accounts.AccountManagementTests.test_role_migration_preserves_authorship_and_supports_multiple_admins) ... ok
+test_senior_accounts_redesign_and_query_count_are_stable (osca.test_accounts.AccountManagementTests.test_senior_accounts_redesign_and_query_count_are_stable) ... ok
+test_senior_deletion_requires_exact_confirmation_and_is_idempotent (osca.test_accounts.AccountManagementTests.test_senior_deletion_requires_exact_confirmation_and_is_idempotent) ... ok
+test_senior_form_error_summary_and_field_relationships (osca.test_accounts.AccountManagementTests.test_senior_form_error_summary_and_field_relationships) ... ok
+test_senior_form_redesign_reuses_accessible_sections_and_fields (osca.test_accounts.AccountManagementTests.test_senior_form_redesign_reuses_accessible_sections_and_fields) ... ok
+test_senior_form_summary_uses_saved_status (osca.test_accounts.AccountManagementTests.test_senior_form_summary_uses_saved_status) ... ok
+test_senior_permanent_deletion_anonymizes_history_and_revokes_access (osca.test_accounts.AccountManagementTests.test_senior_permanent_deletion_anonymizes_history_and_revokes_access) ... ok
+test_shared_back_navigation_and_semantic_name_cell (osca.test_accounts.AccountManagementTests.test_shared_back_navigation_and_semantic_name_cell) ... ok
+test_staff_action_menu_orders_available_actions_and_omits_unavailable_permissions (osca.test_accounts.AccountManagementTests.test_staff_action_menu_orders_available_actions_and_omits_unavailable_permissions) ... ok
+test_states_search_and_pagination (osca.test_accounts.AccountManagementTests.test_states_search_and_pagination) ... ok
+test_targeted_orphan_activity_cleanup_is_irreversible_and_idempotent (osca.test_accounts.AccountManagementTests.test_targeted_orphan_activity_cleanup_is_irreversible_and_idempotent) ... ok
+test_unassigned_staff_senior_and_anonymous_cannot_access_accounts (osca.test_accounts.AccountManagementTests.test_unassigned_staff_senior_and_anonymous_cannot_access_accounts) ... ok
+test_activation_is_single_use_and_expired_tokens_are_rejected (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_activation_is_single_use_and_expired_tokens_are_rejected) ... ok
+test_any_invalid_or_duplicate_row_rejects_entire_import (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_any_invalid_or_duplicate_row_rejects_entire_import) ... ok
+test_creation_rolls_back_if_one_account_fails (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_creation_rolls_back_if_one_account_fails) ... ok
+test_equivalent_local_and_international_mobile_numbers_are_duplicates (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_equivalent_local_and_international_mobile_numbers_are_duplicates) ... ok
+test_failed_email_can_be_manually_retried_without_new_accounts (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_failed_email_can_be_manually_retried_without_new_accounts) ... ok
+test_queue_delivery_and_worker_locking (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_queue_delivery_and_worker_locking) ... ok
+test_registration_choice_and_template (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_registration_choice_and_template) ... ok
+test_valid_import_creates_accounts_and_queues_invitations (osca.test_bulk_registration.BulkSeniorRegistrationTests.test_valid_import_creates_accounts_and_queues_invitations) ... ok
+test_administrator_sidebar_label_can_wrap_inside_navigation_item (osca.test_navigation.SidebarNavigationRenderingTests.test_administrator_sidebar_label_can_wrap_inside_navigation_item) ... ok
+test_authenticated_shell_loads_shared_foundation_and_theme_controls (osca.test_navigation.SidebarNavigationRenderingTests.test_authenticated_shell_loads_shared_foundation_and_theme_controls) ... ok
+test_each_sidebar_destination_renders_one_active_item (osca.test_navigation.SidebarNavigationRenderingTests.test_each_sidebar_destination_renders_one_active_item) ... ok
+test_legacy_admin_remains_restricted_recovery_access (osca.test_navigation.SidebarNavigationRenderingTests.test_legacy_admin_remains_restricted_recovery_access) ... ok
+test_legacy_administrative_audit_url_redirects_to_activity_logs (osca.test_navigation.SidebarNavigationRenderingTests.test_legacy_administrative_audit_url_redirects_to_activity_logs) ... ok
+test_legacy_dashboard_url_redirects_to_announcements (osca.test_navigation.SidebarNavigationRenderingTests.test_legacy_dashboard_url_redirects_to_announcements) ... ok
+test_login_reuses_shared_foundation_and_theme_control (osca.test_navigation.SidebarNavigationRenderingTests.test_login_reuses_shared_foundation_and_theme_control) ... ok
+test_all_workflow_states_are_soft_removed_with_dependent_history (osca.test_removal.AnnouncementRemovalTests.test_all_workflow_states_are_soft_removed_with_dependent_history) ... ok
+test_announcement_list_renders_contextual_bulk_controls (osca.test_removal.AnnouncementRemovalTests.test_announcement_list_renders_contextual_bulk_controls) ... ok
+test_bulk_removal_rejects_duplicate_or_repeated_submission (osca.test_removal.AnnouncementRemovalTests.test_bulk_removal_rejects_duplicate_or_repeated_submission) ... ok
+test_bulk_removal_requires_permission_and_post (osca.test_removal.AnnouncementRemovalTests.test_bulk_removal_requires_permission_and_post) ... ok
+test_bulk_removal_rolls_back_every_post_on_version_conflict (osca.test_removal.AnnouncementRemovalTests.test_bulk_removal_rolls_back_every_post_on_version_conflict) ... ok
+test_bulk_removal_supports_single_and_multiple_announcements (osca.test_removal.AnnouncementRemovalTests.test_bulk_removal_supports_single_and_multiple_announcements) ... ok
+test_permission_data_migration_updates_existing_administrator_group (osca.test_removal.AnnouncementRemovalTests.test_permission_data_migration_updates_existing_administrator_group) ... ok
+test_removal_requires_permission_and_latest_confirmation (osca.test_removal.AnnouncementRemovalTests.test_removal_requires_permission_and_latest_confirmation) ... ok
+test_remove_endpoint_is_post_only (osca.test_removal.AnnouncementRemovalTests.test_remove_endpoint_is_post_only) ... ok
+test_removed_post_cannot_be_revised_archived_or_dispatched (osca.test_removal.AnnouncementRemovalTests.test_removed_post_cannot_be_revised_archived_or_dispatched) ... ok
+test_removed_post_is_inaccessible_to_seniors_and_documents (osca.test_removal.AnnouncementRemovalTests.test_removed_post_is_inaccessible_to_seniors_and_documents) ... ok
+test_removed_posts_leave_list_counts_and_actions (osca.test_removal.AnnouncementRemovalTests.test_removed_posts_leave_list_counts_and_actions) ... ok
+test_removing_draft_revision_does_not_remove_published_version (osca.test_removal.AnnouncementRemovalTests.test_removing_draft_revision_does_not_remove_published_version) ... ok
+test_authorized_staff_can_explicitly_add_normalized_benefit_program (osca.test_wizard.AnnouncementWizardTests.test_authorized_staff_can_explicitly_add_normalized_benefit_program) ... ok
+test_beneficiary_csv_requires_clear_step_one_configuration (osca.test_wizard.AnnouncementWizardTests.test_beneficiary_csv_requires_clear_step_one_configuration) ... ok
+test_benefit_combobox_permission_and_saved_selection_are_rendered (osca.test_wizard.AnnouncementWizardTests.test_benefit_combobox_permission_and_saved_selection_are_rendered) ... ok
+test_benefit_creation_requires_permission_on_direct_autosave_request (osca.test_wizard.AnnouncementWizardTests.test_benefit_creation_requires_permission_on_direct_autosave_request) ... ok
+test_complete_payout_group_advances_and_amount_remains_optional (osca.test_wizard.AnnouncementWizardTests.test_complete_payout_group_advances_and_amount_remains_optional) ... ok
+test_confirmation_stale_review_and_cross_actor_review_rejected (osca.test_wizard.AnnouncementWizardTests.test_confirmation_stale_review_and_cross_actor_review_rejected) ... ok
+test_cross_announcement_reference_is_rejected (osca.test_wizard.AnnouncementWizardTests.test_cross_announcement_reference_is_rejected) ... ok
+test_detail_uses_continuous_accessible_announcement_overview (osca.test_wizard.AnnouncementWizardTests.test_detail_uses_continuous_accessible_announcement_overview) ... ok
+test_draft_allows_schema_safe_partial_payout_but_not_invalid_times (osca.test_wizard.AnnouncementWizardTests.test_draft_allows_schema_safe_partial_payout_but_not_invalid_times) ... ok
+test_error_report_escapes_rejected_spreadsheet_formulas (osca.test_wizard.AnnouncementWizardTests.test_error_report_escapes_rejected_spreadsheet_formulas) ... ok
+test_files_and_ordered_requirements_survive_saves_and_resume (osca.test_wizard.AnnouncementWizardTests.test_files_and_ordered_requirements_survive_saves_and_resume) ... ok
+test_general_announcement_may_skip_empty_payout_step (osca.test_wizard.AnnouncementWizardTests.test_general_announcement_may_skip_empty_payout_step) ... ok
+test_invalid_csv_is_atomic_with_session_scoped_error_report (osca.test_wizard.AnnouncementWizardTests.test_invalid_csv_is_atomic_with_session_scoped_error_report) ... ok
+test_invalid_image_and_pdf_rejected (osca.test_wizard.AnnouncementWizardTests.test_invalid_image_and_pdf_rejected) ... ok
+test_invalid_payout_and_duplicate_requirements_rejected (osca.test_wizard.AnnouncementWizardTests.test_invalid_payout_and_duplicate_requirements_rejected) ... ok
+test_invalid_replacement_preserves_existing_draft_and_file (osca.test_wizard.AnnouncementWizardTests.test_invalid_replacement_preserves_existing_draft_and_file) ... ok
+test_live_sms_publish_requires_separate_explicit_confirmation (osca.test_wizard.AnnouncementWizardTests.test_live_sms_publish_requires_separate_explicit_confirmation) ... ok
+test_missing_saved_csv_blocks_review (osca.test_wizard.AnnouncementWizardTests.test_missing_saved_csv_blocks_review) ... ok
+test_new_benefit_reuses_case_insensitive_match_and_general_remains_available (osca.test_wizard.AnnouncementWizardTests.test_new_benefit_reuses_case_insensitive_match_and_general_remains_available) ... ok
+test_next_and_validate_require_content_and_title (osca.test_wizard.AnnouncementWizardTests.test_next_and_validate_require_content_and_title) ... ok
+test_payout_next_requires_complete_conditional_group (osca.test_wizard.AnnouncementWizardTests.test_payout_next_requires_complete_conditional_group) ... ok
+test_publication_revalidates_saved_csv (osca.test_wizard.AnnouncementWizardTests.test_publication_revalidates_saved_csv) ... ok
+test_published_record_cannot_be_autosaved (osca.test_wizard.AnnouncementWizardTests.test_published_record_cannot_be_autosaved) ... ok
+test_removed_model_permission_blocks_saves_and_private_file_access (osca.test_wizard.AnnouncementWizardTests.test_removed_model_permission_blocks_saves_and_private_file_access) ... ok
+test_review_confirm_publish_revision_and_archive_workflow (osca.test_wizard.AnnouncementWizardTests.test_review_confirm_publish_revision_and_archive_workflow) ... ok
+test_roles_csrf_and_post_only_mutations (osca.test_wizard.AnnouncementWizardTests.test_roles_csrf_and_post_only_mutations) ... ok
+test_sms_batch_is_simulation_only_and_snapshots_recipient_statuses (osca.test_wizard.AnnouncementWizardTests.test_sms_batch_is_simulation_only_and_snapshots_recipient_statuses) ... ok
+test_sms_message_validation_and_segment_estimates (osca.test_wizard.AnnouncementWizardTests.test_sms_message_validation_and_segment_estimates) ... ok
+test_sms_snapshot_survives_navigation_after_uploaded_input_is_cleared (osca.test_wizard.AnnouncementWizardTests.test_sms_snapshot_survives_navigation_after_uploaded_input_is_cleared) ... ok
+test_stale_version_cannot_overwrite_and_creation_retry_cannot_duplicate (osca.test_wizard.AnnouncementWizardTests.test_stale_version_cannot_overwrite_and_creation_retry_cannot_duplicate) ... ok
+test_title_only_autosave_is_private_draft_with_no_inclusions_or_dispatch (osca.test_wizard.AnnouncementWizardTests.test_title_only_autosave_is_private_draft_with_no_inclusions_or_dispatch) ... ok
+test_valid_csv_reaches_sms_step_and_retains_announcement_configuration (osca.test_wizard.AnnouncementWizardTests.test_valid_csv_reaches_sms_step_and_retains_announcement_configuration) ... ok
+test_actual_dashboard_values_selection_search_and_sort (osca.tests.OSCAFoundationTests.test_actual_dashboard_values_selection_search_and_sort) ... ok
+test_admin_is_accessible_to_consolidated_administrators (osca.tests.OSCAFoundationTests.test_admin_is_accessible_to_consolidated_administrators) ... ok
+test_all_approved_roles_and_superuser_can_log_in (osca.tests.OSCAFoundationTests.test_all_approved_roles_and_superuser_can_log_in) ... ok
+test_announcement_list_keeps_labeled_card_fields_and_named_actions (osca.tests.OSCAFoundationTests.test_announcement_list_keeps_labeled_card_fields_and_named_actions) ... ok
+test_anonymous_redirect_and_authenticated_senior_forbidden (osca.tests.OSCAFoundationTests.test_anonymous_redirect_and_authenticated_senior_forbidden) ... ok
+test_csrf_and_post_only_logout_and_read_only_dashboard (osca.tests.OSCAFoundationTests.test_csrf_and_post_only_logout_and_read_only_dashboard) ... ok
+test_dashboard_status_filters_and_redesigned_controls (osca.tests.OSCAFoundationTests.test_dashboard_status_filters_and_redesigned_controls) ... ok
+test_empty_results_and_zero_denominators (osca.tests.OSCAFoundationTests.test_empty_results_and_zero_denominators) ... ok
+test_failed_login_never_schedules_admin_loader (osca.tests.OSCAFoundationTests.test_failed_login_never_schedules_admin_loader) ... ok
+test_inactive_and_nonstaff_role_members_are_denied (osca.tests.OSCAFoundationTests.test_inactive_and_nonstaff_role_members_are_denied) ... ok
+test_insights_card_reuses_selected_poster_and_renders_static_activity_rings (osca.tests.OSCAFoundationTests.test_insights_card_reuses_selected_poster_and_renders_static_activity_rings) ... ok
+test_insights_fragment_returns_selected_live_data_and_enforces_permission (osca.tests.OSCAFoundationTests.test_insights_fragment_returns_selected_live_data_and_enforces_permission) ... ok
+test_login_loader_waits_for_fill_hold_and_destination_readiness (osca.tests.OSCAFoundationTests.test_login_loader_waits_for_fill_hold_and_destination_readiness) ... ok
+test_login_throttle_blocks_correct_password_after_repeated_failures (osca.tests.OSCAFoundationTests.test_login_throttle_blocks_correct_password_after_repeated_failures) ... ok
+test_model_permissions_control_data_and_actions (osca.tests.OSCAFoundationTests.test_model_permissions_control_data_and_actions) ... ok
+test_next_url_cannot_redirect_staff_outside_portal (osca.tests.OSCAFoundationTests.test_next_url_cannot_redirect_staff_outside_portal) ... ok
+test_password_change_preserves_staff_session_and_uses_existing_account (osca.tests.OSCAFoundationTests.test_password_change_preserves_staff_session_and_uses_existing_account) ... ok
+test_role_removal_takes_effect_on_next_request (osca.tests.OSCAFoundationTests.test_role_removal_takes_effect_on_next_request) ... ok
+test_separate_login_pages_still_render (osca.tests.OSCAFoundationTests.test_separate_login_pages_still_render) ... ok
+test_shared_sidebar_logout_requires_modal_confirmation (osca.tests.OSCAFoundationTests.test_shared_sidebar_logout_requires_modal_confirmation) ... ok
+test_successful_login_loader_is_consumed_by_first_admin_page_only (osca.tests.OSCAFoundationTests.test_successful_login_loader_is_consumed_by_first_admin_page_only) ... ok
+test_wrong_credentials_and_unapproved_staff_are_denied (osca.tests.OSCAFoundationTests.test_wrong_credentials_and_unapproved_staff_are_denied) ... ok
+test_zero_percent_insight_has_no_round_capped_progress_dot (osca.tests.OSCAFoundationTests.test_zero_percent_insight_has_no_round_capped_progress_dot) ... ok
+test_every_sidebar_route_maps_to_exactly_one_section (osca.test_navigation.SidebarNavigationTests.test_every_sidebar_route_maps_to_exactly_one_section) ... ok
+test_unknown_and_invalid_record_routes_have_no_active_item (osca.test_navigation.SidebarNavigationTests.test_unknown_and_invalid_record_routes_have_no_active_item) ... ok
+
+----------------------------------------------------------------------
+Ran 230 tests in 34.727s
+
+OK
+Destroying test database for alias 'default' ('test_padasig_regression_b021bab4e0b6')...
+
+ OK
+System check identified no issues (0 silenced).
+Administrator role ready. Existing records and ownership preserved.
+Invitation [fictional fixture]: failed
+Invitation [fictional fixture]: failed
+Processed 2 invitation(s).
+Invitation [fictional fixture]: sent
+Invitation [fictional fixture]: sent
+Processed 2 invitation(s).

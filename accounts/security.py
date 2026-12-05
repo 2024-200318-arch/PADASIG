@@ -8,6 +8,16 @@ from .models import LoginThrottle
 from .validators import normalize_senior_id
 
 
+def senior_setup_destination(senior):
+    if senior.must_change_password:
+        return "accounts:password"
+    if senior.onboarding_completed_at is None:
+        return "accounts:onboarding"
+    if senior.consent_accepted_at is None:
+        return "accounts:consent"
+    return "accounts:portal"
+
+
 def throttle_key(kind, value):
     return salted_hmac("padasig-login", f"{kind}:{value}", algorithm="sha256").hexdigest()
 

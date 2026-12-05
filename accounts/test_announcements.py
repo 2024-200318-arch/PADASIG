@@ -119,10 +119,13 @@ class SeniorAnnouncementViewsTests(TestCase):
     def test_protected_photo_and_redacted_pdf_routes(self):
         visible = self.post("Visible list", benefit=self.benefit, pdf=True, show_list=True, photo=True, has_list=True)
         hidden = self.post("Hidden list", benefit=self.benefit, pdf=True, show_list=False, has_list=True)
-        self.assertEqual(self.client.get(f"/portal/announcements/{visible.pk}/photo/").status_code, 200)
+        poster_response = self.client.get(f"/portal/announcements/{visible.pk}/photo/")
+        self.assertEqual(poster_response.status_code, 200)
+        self.assertTrue(b"".join(poster_response.streaming_content).startswith(b"<svg"))
         pdf_response = self.client.get(f"/portal/announcements/{visible.pk}/list/")
         self.assertEqual(pdf_response.status_code, 200)
         self.assertEqual(pdf_response["Content-Type"], "application/pdf")
+        self.assertTrue(b"".join(pdf_response.streaming_content).startswith(b"%PDF"))
         self.assertEqual(self.client.get(f"/portal/announcements/{hidden.pk}/list/").status_code, 404)
 
     def test_modal_never_leaks_another_seniors_record(self):
@@ -177,6 +180,7 @@ class SeniorAnnouncementViewsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "image/png")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(b"".join(response.streaming_content), b"\x89PNG\r\n\x1a\n")
         self.assertEqual(
             self.client.get(
                 f"/portal/announcements/{other_post.pk}/requirements/{reference.pk}/image/"

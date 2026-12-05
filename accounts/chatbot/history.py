@@ -3,6 +3,7 @@ import json
 import re
 
 from django.core.cache import cache
+from django.utils.crypto import salted_hmac
 
 
 SESSION_HISTORY_KEY = "chatbot_history"
@@ -20,6 +21,10 @@ REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
 def _cache_namespace(session_key):
     return hashlib.sha256(session_key.encode()).hexdigest()[:24]
+
+
+def browser_state_scope(session_key):
+    return salted_hmac("padasig-chat-browser", session_key, algorithm="sha256").hexdigest()
 
 
 def _request_key(session_key, request_id):

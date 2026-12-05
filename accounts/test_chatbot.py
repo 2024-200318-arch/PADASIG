@@ -209,6 +209,10 @@ class ChatbotEndpointTests(TestCase):
         self.assertNotIn("chatbot_mascot_welcomed", self.client.session)
         self.assertNotIn("chatbot_prompt_welcomed", self.client.session)
 
+        self.other.must_change_password = False
+        self.other.onboarding_completed_at = timezone.now()
+        self.other.consent_accepted_at = timezone.now()
+        self.other.save(update_fields=["must_change_password", "onboarding_completed_at", "consent_accepted_at"])
         self.client.force_login(self.other_user)
         session = self.client.session
         session["senior_activity"] = timezone.now().timestamp()
@@ -295,6 +299,72 @@ class ChatbotEndpointTests(TestCase):
             csrf_client.post("/portal/chatbot/", data="{}", content_type="application/json").status_code,
             403,
         )
+
+    def test_personalized_assistant_requires_all_setup_stages(self):
+        post = self.post()
+        InclusionRecord.objects.create(senior=self.senior, announcement=post, updated_by=self.staff)
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
+        session = client.session
+        session["senior_activity"] = timezone.now().timestamp()
+        session.save()
+        client.get("/portal/")
+        csrf = client.cookies["csrftoken"].value
+        now = timezone.now()
+        stages = (
+            (True, now, now, "/setup/password/"),
+            (False, None, now, "/setup/profile/"),
+            (False, now, None, "/setup/privacy/"),
+        )
+        for must_change, onboarded, consented, destination in stages:
+            with self.subTest(destination=destination):
+                Senior.objects.filter(pk=self.senior.pk).update(
+                    must_change_password=must_change, onboarding_completed_at=onboarded,
+                    consent_accepted_at=consented,
+                )
+                self.assertRedirects(client.get("/portal/"), destination, fetch_redirect_response=False)
+                for payload in ({"intent": "inclusion_status"}, {"action": "state"}):
+                    response = client.post("/portal/chatbot/", payload, content_type="application/json",
+                                           HTTP_X_CSRFTOKEN=csrf)
+                    self.assertEqual(response.status_code, 403)
+                    self.assertEqual(response.json(), {"success": False, "setup_required": True})
+                self.assertNotIn("chatbot_history", client.session)
+        Senior.objects.filter(pk=self.senior.pk).update(consent_accepted_at=now)
+        response = client.post("/portal/chatbot/", {"intent": "inclusion_status"},
+                               content_type="application/json", HTTP_X_CSRFTOKEN=csrf)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["cards"][0]["status"], "included")
+
+    def test_state_input_rejects_unsupported_pages_and_non_finite_scroll(self):
+        self.assertEqual(self.ask(action="set_scroll", scroll_top=347).status_code, 200)
+        invalid = [
+            {"action": action, "page": page}
+            for action in ("state", "complete_prompt", "complete_mascot")
+            for page in ("unknown", [], {"unsupported": True})
+        ]
+        invalid.extend({"action": "set_scroll", "scroll_top": value}
+                       for value in (float("nan"), float("inf"), float("-inf"), True))
+        invalid.extend((
+            {"intent": ["inclusion_status"]},
+            {"action": "cancel", "request_id": "fixture-request", "payload": ["invalid"]},
+        ))
+        for payload in invalid:
+            with self.subTest(payload=payload):
+                response = self.ask(**payload)
+                self.assertEqual(response.status_code, 400)
+                self.assertFalse(response.json()["success"])
+        self.assertEqual(self.ask(action="state").json()["scroll_top"], 347)
+
+    @override_settings(CHATBOT_ACCOUNT_REQUESTS_PER_HOUR=1)
+    def test_hourly_quota_survives_cache_clear_and_resets_next_hour(self):
+        start = timezone.now().replace(minute=58, second=0, microsecond=0)
+        with patch("accounts.chatbot.rate_limit.timezone") as clock:
+            clock.now.return_value = start
+            self.assertEqual(self.ask(intent="inclusion_status").status_code, 200)
+            cache.clear()
+            self.assertEqual(self.ask(intent="inclusion_status").status_code, 429)
+            clock.now.return_value = start + timedelta(minutes=2)
+            self.assertEqual(self.ask(intent="inclusion_status").status_code, 200)
 
     @override_settings(CHATBOT_ACCOUNT_REQUESTS_PER_HOUR=1)
     def test_server_side_rate_limit(self):

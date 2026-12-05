@@ -31,6 +31,7 @@ class AnnouncementTests(TestCase):
         self.post = Announcement.objects.create(
             benefit=self.benefit, title="Demo post", body="Example",
             publish_date=self.day, payout_date=self.day, is_published=True,
+            payout_start_time=time(9), payout_end_time=time(12), venue="Demo Hall",
             created_by=self.staff,
         )
 
@@ -50,6 +51,9 @@ class AnnouncementTests(TestCase):
         self.assertTrue(Announcement.objects.no_active_benefit(self.day))
         self.post.publish_date = self.day
         self.post.payout_date = None
+        self.post.payout_start_time = None
+        self.post.payout_end_time = None
+        self.post.venue = ""
         self.post.save()
         self.assertTrue(Announcement.objects.no_active_benefit(self.day))
 

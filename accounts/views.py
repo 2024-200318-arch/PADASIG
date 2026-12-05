@@ -16,8 +16,8 @@ from announcements.models import Announcement, AnnouncementRead, AnnouncementReq
 import mimetypes
 from .models import ChangeLog, Senior, SeniorInvitation
 from .profile_pictures import validated_profile_picture
-from .security import authenticate_senior
-from .chatbot.history import reset_chatbot_session
+from .security import authenticate_senior, senior_setup_destination
+from .chatbot.history import browser_state_scope, reset_chatbot_session
 
 
 def page(request, template, **context):
@@ -31,15 +31,9 @@ def page(request, template, **context):
                    senior=senior, idle_seconds=settings.SENIOR_IDLE_SECONDS,
                    text_size=senior.text_size if senior else 100, slider_position=slider_position,
                    profile_picture_notice=request.session.pop("profile_picture_notice", ""))
+    if senior and request.session.session_key:
+        context["chatbot_browser_scope"] = browser_state_scope(request.session.session_key)
     return render(request, f"accounts/{template}.html", context)
-
-
-def next_step(senior):
-    if senior.must_change_password:
-        return "accounts:password"
-    if senior.onboarding_completed_at is None:
-        return "accounts:onboarding"
-    return "accounts:consent" if senior.consent_accepted_at is None else "accounts:portal"
 
 
 def _save_profile_picture(senior, upload):
@@ -110,7 +104,7 @@ def home(request):
 @require_http_methods(["GET", "POST"])
 def sign_in(request):
     if getattr(request, "senior", None):
-        return redirect(next_step(request.senior))
+        return redirect(senior_setup_destination(request.senior))
     error = False
     if request.method == "POST":
         senior_id = request.POST.get("senior_id", "")[:100]
@@ -123,7 +117,7 @@ def sign_in(request):
             request.session["portal_language"] = language
             request.session["senior_activity"] = timezone.now().timestamp()
             request.session["login_loading_pending"] = True
-            destination = next_step(senior)
+            destination = senior_setup_destination(senior)
             return redirect("accounts:loading" if destination == "accounts:portal" else destination)
         error = True
     return page(request, "login", error=error, expired="expired" in request.GET)
@@ -166,7 +160,7 @@ def activate_account(request, uidb64, token):
 @require_http_methods(["GET", "POST"])
 def password_setup(request):
     if not request.senior.must_change_password:
-        return redirect(next_step(request.senior))
+        return redirect(senior_setup_destination(request.senior))
     form = SetPasswordForm(request.user, request.POST or None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
@@ -177,7 +171,7 @@ def password_setup(request):
                 logout(request)
                 return redirect("accounts:login")
             if not senior.must_change_password:
-                return redirect(next_step(senior))
+                return redirect(senior_setup_destination(senior))
             if user.check_password(form.cleaned_data["new_password1"]):
                 form.add_error("new_password1", "Gumamit ng ibang password. / Choose a different password.")
             else:
@@ -188,14 +182,14 @@ def password_setup(request):
                 request.user = user
                 update_session_auth_hash(request, user)
                 senior.must_change_password = False
-                return redirect(next_step(senior))
+                return redirect(senior_setup_destination(senior))
     return page(request, "password", form=form)
 
 
 @require_http_methods(["GET", "POST"])
 def onboarding(request):
     if request.senior.onboarding_completed_at is not None:
-        return redirect(next_step(request.senior))
+        return redirect(senior_setup_destination(request.senior))
 
     error = ""
     address = request.POST.get("address_details", request.senior.address_details).strip()
@@ -226,7 +220,7 @@ def onboarding(request):
                         details={"photo_added": bool(photo), "photo_skipped": bool(skip_photo and not photo)},
                     )
                 request.senior = senior
-                return redirect(next_step(senior))
+                return redirect(senior_setup_destination(senior))
             except ValidationError as exc:
                 error = " ".join(exc.messages)
     return page(request, "onboarding", error=error, address=address, suppress_chatbox=True)
@@ -237,7 +231,7 @@ def consent(request):
     if request.senior.onboarding_completed_at is None:
         return redirect("accounts:onboarding")
     if request.senior.consent_accepted_at:
-        return redirect(next_step(request.senior))
+        return redirect(senior_setup_destination(request.senior))
     if request.method == "POST":
         if request.senior.must_change_password:
             return redirect("accounts:password")

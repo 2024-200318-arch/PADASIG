@@ -211,7 +211,9 @@ class AnnouncementWizardTests(TestCase):
         page = self.client.get(reverse('osca:announcement_edit', args=[post.pk]))
         self.assertEqual(page.context['initial']['requirements'][0]['text'], 'Photocopy')
         reference = post.requirement_images.get(); self.assertEqual(reference.requirement_text, 'Senior ID')
-        file_response = self.client.get(reverse('osca:requirement_file', args=[post.pk, reference.pk])); self.assertEqual(file_response.status_code, 200); file_response.close()
+        file_response = self.client.get(reverse('osca:requirement_file', args=[post.pk, reference.pk]))
+        self.assertEqual(file_response.status_code, 200)
+        self.assertEqual(b"".join(file_response.streaming_content), PNG)
         result_rows[1]['remove_image'] = True
         response = self.update(post, requirements=json.dumps(result_rows), **{'photo-clear': 'on'})
         self.assertEqual(response.status_code, 200); post.refresh_from_db(); self.assertFalse(post.photo); self.assertFalse(post.requirement_images.exists())
